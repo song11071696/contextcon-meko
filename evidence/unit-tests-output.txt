@@ -1,5 +1,4 @@
-commit 65f686bebd0349184496a436ffe039e7a715e638
-date 2026-12-12T14:19:10Z
+commit 5e12a2b28223310470153dcdcdc3355e16eecedb
 command: python -m unittest discover -s tests -v 2>&1
 
 test_harness_has_until_done_and_portable_lock (test_unit.TestCleanStart.test_harness_has_until_done_and_portable_lock) ... ok
@@ -33,6 +32,7 @@ test_curator_promotes_verified_and_replays (test_unit.TestRouting.test_curator_p
 test_curator_skips_log_rows_from_before_this_run (test_unit.TestRouting.test_curator_skips_log_rows_from_before_this_run) ... ok
 test_documented_issue_is_answered_from_kb_and_saved (test_unit.TestRouting.test_documented_issue_is_answered_from_kb_and_saved) ... ok
 test_foreign_namespace_learning_is_not_reused (test_unit.TestRouting.test_foreign_namespace_learning_is_not_reused) ... ok
+test_fresh_desk_still_treats_live_doc_learning_as_unverified_and_unpromotable (test_unit.TestRouting.test_fresh_desk_still_treats_live_doc_learning_as_unverified_and_unpromotable) ... ok
 test_handoff_polling_is_counted_and_attributed (test_unit.TestRouting.test_handoff_polling_is_counted_and_attributed) ... ok
 test_harness_docs_answer_is_not_tagged_unverified (test_unit.TestRouting.test_harness_docs_answer_is_not_tagged_unverified) ... ok
 test_live_docs_answer_is_saved_unverified_and_not_promoted (test_unit.TestRouting.test_live_docs_answer_is_saved_unverified_and_not_promoted) ... ok
@@ -47,6 +47,6 @@ test_wrong_answer_is_reopened_and_corrected (test_unit.TestRouting.test_wrong_an
 test_health_never_exposes_key (test_unit.TestServer.test_health_never_exposes_key) ... ok
 
 ----------------------------------------------------------------------
-Ran 43 tests in 0.051s
+Ran 44 tests in 0.050s
 
 OK

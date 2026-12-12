@@ -17,8 +17,8 @@ On 32 synthetic tickets (13 first occurrences, 19 repeats), recorded with 309 re
 **Metrics:** evidence/METRICS.md in the repo (measured: wall time minus polling sleeps, end-to-end wall time and time inside Meko calls, polling sleeps, reply provenance, Meko calls, steps, escalations, reuse hits; graded: first-contact correctness by keyword rubric, split by provenance (the after-re-open figure is by construction); modelled: LLM calls, estimated prompt tokens, baselines; held-out paraphrase probe; the original run recomputed). Method and caveats in README (synthetic data; extraction mode, 0 real LLM calls; baselines not executed; human time excluded; shared datapack with a namespace filter). Self-learning verify is shown as a single-retrieval replay only, not as proof of learning.
 
 **Links:**
-- Video (≤5 min, captions only, no voice): not uploaded yet — local file `dist/NeverTwice-demo.mp4` (hash in `dist/SHA256SUMS.txt`); uploading needs the owner's OK.
-- Presentation: `docs/NeverTwice-slides.pdf` (full pinned URL is added in the following commit)
+- Video (≤5 min, captions only, no voice): video not yet uploaded; will be published unlisted after owner approval. SHA-256 and duration (173 s) are committed in `docs/VIDEO_RELEASE.md`.
+- Presentation (PDF pinned to commit 65f686b; SHA-256 ca7dca76ab45488e010d035088ec946a1c71c0bfa2ebedde648bc1a4206999fe): https://github.com/song11071696/contextcon-meko/blob/65f686bebd0349184496a436ffe039e7a715e638/docs/NeverTwice-slides.pdf
 - Demo link (read-only static replay pinned to commit 65f686b; the first visit shows a one-click CDN "External Content Notice"): https://rawcdn.githack.com/song11071696/contextcon-meko/65f686bebd0349184496a436ffe039e7a715e638/web/index.html — Live ask requires running `app/server.py` with a server-side key.
 - Repository: https://github.com/song11071696/contextcon-meko
 - Documentation: README.md, CLEAN_START.md, evidence/METRICS.md, evidence/JUDGE_TRACE.md
