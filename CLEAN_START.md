@@ -11,7 +11,7 @@ xdg-open web/index.html   # macOS: open web/index.html ; Windows: start web\inde
 # or serve it
 python3 -m http.server -d web 8000   # http://localhost:8000
 ```
-Or open it hosted, no clone, pinned to a commit (read-only, Live ask off): `https://rawcdn.githack.com/song11071696/contextcon-meko/<full commit SHA>/web/index.html`. The exact link for this version is in SUBMISSION.md / AUDIT.md (a file cannot contain its own commit's SHA). On a first visit rawcdn.githack shows a CDN **"External Content Notice"**; click through once and the replay loads. `web/` uses only relative paths and loads its data from `data/run.js` + `data/trace.js`, so no `fetch` and no server are needed.
+Or open it hosted, no clone, pinned to a commit (read-only, Live ask off): `https://rawcdn.githack.com/song11071696/contextcon-meko/<full commit SHA>/web/index.html`. For this version: https://rawcdn.githack.com/song11071696/contextcon-meko/fabef5cfb00818c113e7388344e7325d21e067a3/web/index.html (commit `fabef5c`; a file cannot contain its own commit's SHA, see `evidence/EVIDENCE_MAP.md`). On a first visit rawcdn.githack shows a CDN **"External Content Notice"**; click through once and the replay loads. `web/` uses only relative paths and loads its data from `data/run.js` + `data/trace.js`, so no `fetch` and no server are needed.
 
 Read **Overview → Judge trace → Tickets → Curation**. The recorded run made **0 real LLM calls (extraction mode)**; the Overview marks every number as measured, graded or modelled. Click any ticket (or `#tickets/T-106`) to see every Meko call it made and which rubric facts its reply contains.
 

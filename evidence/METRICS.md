@@ -62,7 +62,7 @@ Meko Free allows 10 datapacks and all 10 are used, so this run shares datapack `
 
 ## Held-out paraphrase probe (fresh conversations, wording not in the 32 tickets)
 
-`tests/heldout_probe.py` on commit `acdbbd4744712c9fbf754e69b378ab24d592f549`, namespace `run-20261212-133235`, live pipeline (no oracle: an unknown issue is queued for a person and nothing is saved). 40 Meko calls.
+`tests/heldout_probe.py` on commit `fabef5cfb00818c113e7388344e7325d21e067a3`, namespace `run-20261212-133235`, live pipeline (no oracle: an issue the KB cannot answer is queued for a person and nothing unverified is saved; a docs answer is saved as a docs-sourced learning, as in live use). 40 Meko calls.
 
 | Probe | True issue | Route | Reused learning from | Score | Reply correct (rubric) |
 |---|---|---|---|---|---|

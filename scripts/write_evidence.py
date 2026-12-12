@@ -95,7 +95,7 @@ lines += ["",
 if probe:
     P = probe["summary"]
     lines += ["## Held-out paraphrase probe (fresh conversations, wording not in the 32 tickets)", "",
-              f"`tests/heldout_probe.py` on commit `{P['code_commit']}`, namespace `{P['namespace']}`, live pipeline (no oracle: an unknown issue is queued for a person and nothing is saved). {P['meko_calls']} Meko calls.", "",
+              f"`tests/heldout_probe.py` on commit `{P['code_commit']}`, namespace `{P['namespace']}`, live pipeline (no oracle: an issue the KB cannot answer is queued for a person and nothing unverified is saved; a docs answer is saved as a docs-sourced learning, as in live use). {P['meko_calls']} Meko calls.", "",
               "| Probe | True issue | Route | Reused learning from | Score | Reply correct (rubric) |", "|---|---|---|---|---|---|"]
     for r in probe["rows"]:
         lines.append(f"| {r['probe']} | {r['issue']} | {r['route']} / {r['via']} | {r.get('reused_learning_ticket') or '-'} | {r.get('reuse_score') or '-'} | {r['reply_correct_by_rubric']} |")

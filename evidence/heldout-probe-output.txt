@@ -4,5 +4,5 @@ PROBE-3 zebra-dpi reuse shared 0.808 T-102 rubric True
 PROBE-4 shopify-dup-labels reuse shared 0.96 T-105 rubric True
 PROBE-5 eu-webhook-ips escalate human-pending None None rubric False
 PROBE-6 auth-clock-skew escalate kb None None rubric True
-{"probes": 6, "reused": 3, "reused_from_this_namespace": 3, "reply_correct_by_rubric": 4, "meko_calls": 40, "namespace": "run-20261212-133235", "code_commit": "acdbbd4744712c9fbf754e69b378ab24d592f549"}
-wrote evidence/heldout-probe-20261212T133835Z.json
+{"probes": 6, "reused": 3, "reused_from_this_namespace": 3, "reply_correct_by_rubric": 4, "meko_calls": 40, "namespace": "run-20261212-133235", "code_commit": "fabef5cfb00818c113e7388344e7325d21e067a3"}
+wrote evidence/heldout-probe-20261212T134739Z.json

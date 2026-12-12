@@ -1,17 +1,17 @@
 GET /api/health
 POST /api/ask
-code commit acdbbd4744712c9fbf754e69b378ab24d592f549 namespace run-20261212-133235
+code commit fabef5cfb00818c113e7388344e7325d21e067a3 namespace run-20261212-133235
 PASS conversation_create returns id 
-PASS memory_add stores a memory 47d66c3f-c045-4c24-bf65-525179d0a896
+PASS memory_add stores a memory 4eef89c6-2bc6-4526-a308-993f1103ca38
 PASS memory_search finds it (cross-agent store) 
 PASS context_search returns buckets + match_quality high
 PASS this run's promoted (shared) learning is in the knowledge base 1 of 2 shared hits carry ns run-20261212-133235
-PASS artifact round-trips byte-exact ffbeddf531fd0fddceae33a49cb2433658ad8bd2c8703c51668c8ae71ac3d493
+PASS artifact round-trips byte-exact b9cf11298512404c6c400fc67a41f01c80907a9166b206f396c1bc0c14be1ab6
 PASS conversation turn keeps reasoning + plan (decision trace) 
-PASS selflearning_status reports quality {"pct": 71, "potential_pct": 100, "searches": 69, "high": 49}
+PASS selflearning_status reports quality {"pct": 70, "potential_pct": 100, "searches": 80, "high": 56}
 PASS datapack has collective (promoted) memories collective=28 kb_files=6
 PASS server /api/health live 
-PASS live ask reuses this run's fix (no Tier-2, no human) route=reuse via=shared fix=zebra-dpi 4.3s steps=5 wall_ms=4289
+PASS live ask reuses this run's fix (no Tier-2, no human) route=reuse via=shared fix=zebra-dpi 3.9s steps=5 wall_ms=3848
 PASS live response carries no key or account id 
 PASS memory_delete_by_id cleans up canaries 1 deleted
-13/13 checks passed; log: evidence/integration-20261212T133736Z.jsonl
+13/13 checks passed; log: evidence/integration-20261212T134702Z.jsonl

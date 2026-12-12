@@ -103,6 +103,8 @@ See **CLEAN_START.md**. Short version:
 pip install -r requirements.txt
 # 1) static replay of the recorded run - no key, no server
 open web/index.html                 # or: python -m http.server -d web 8000
+# hosted, pinned to a commit (read-only, live ask off; first visit: one-click CDN notice):
+#   https://rawcdn.githack.com/song11071696/contextcon-meko/fabef5cfb00818c113e7388344e7325d21e067a3/web/index.html
 # 2) real pipeline (server side only)
 export MEKO_API_KEY=...             # Meko Cloud > Settings > API Keys
 python app/nevertwice.py setup my-nevertwice-datapack
@@ -147,7 +149,7 @@ Code: `app/meko.py` (MCP JSON-RPC client), `app/nevertwice.py` (the pipeline: ag
 
 ## Hosting
 
-- **Replay UI**: any static host (the `web/` folder; works from `file://` too). Only relative paths; data loads from `data/run.js` + `data/trace.js` script tags (no `fetch`). Hosted from the repo via a commit-pinned CDN: `https://rawcdn.githack.com/song11071696/contextcon-meko/<full commit SHA>/web/index.html`. A file cannot contain its own commit's SHA, so the pinned link for this version is given in **SUBMISSION.md** and **AUDIT.md** (written in the commit after the replay data, whose `web/` is byte-identical). On a first visit rawcdn.githack shows a CDN "External Content Notice" page that needs one click before the replay loads. The public replay is read-only: Live ask is only probed on `localhost`/`127.0.0.1` or with `?live=1`.
+- **Replay UI**: any static host (the `web/` folder; works from `file://` too). Only relative paths; data loads from `data/run.js` + `data/trace.js` script tags (no `fetch`). Hosted from the repo via a commit-pinned CDN: `https://rawcdn.githack.com/song11071696/contextcon-meko/<full commit SHA>/web/index.html`. Pinned link for this version: **https://rawcdn.githack.com/song11071696/contextcon-meko/fabef5cfb00818c113e7388344e7325d21e067a3/web/index.html** — commit `fabef5c` holds the replay data; this README is in the following commit, whose `web/` is byte-identical (a file cannot contain its own commit's SHA; see `evidence/EVIDENCE_MAP.md`). On a first visit rawcdn.githack shows a CDN "External Content Notice" page that needs one click before the replay loads. The public replay is read-only: Live ask is only probed on `localhost`/`127.0.0.1` or with `?live=1`.
 - **Live ask**: needs a small always-on Python process with an environment secret (e.g. a free-tier container/PaaS or a VM). Not deployed: each needs an account.
 
 ## Limitations (honest)

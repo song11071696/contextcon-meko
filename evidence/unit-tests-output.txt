@@ -1,15 +1,28 @@
-$ python3 -m unittest discover -s tests -v   # 2026-12-12T08:20:55Z
+commit fabef5cfb00818c113e7388344e7325d21e067a3
+date 2026-12-12T13:46:53Z
+test_harness_has_until_done_and_portable_lock (test_unit.TestCleanStart.test_harness_has_until_done_and_portable_lock) ... ok
+test_integration_test_does_not_default_to_keyless (test_unit.TestCleanStart.test_integration_test_does_not_default_to_keyless) ... ok
+test_tokenizer_works_offline (test_unit.TestCleanStart.test_tokenizer_works_offline) ... ok
+test_eu_webhook_answer_from_us_docs_fails (test_unit.TestGrader.test_eu_webhook_answer_from_us_docs_fails) ... ok
+test_every_oracle_note_passes_its_own_rubric (test_unit.TestGrader.test_every_oracle_note_passes_its_own_rubric) ... ok
+test_matching_fix_label_but_wrong_reply_body_fails (test_unit.TestGrader.test_matching_fix_label_but_wrong_reply_body_fails) ... ok
+test_partial_answer_missing_root_cause_fails (test_unit.TestGrader.test_partial_answer_missing_root_cause_fails) ... ok
 test_extractive_answer_picks_fix_sentence (test_unit.TestHelpers.test_extractive_answer_picks_fix_sentence) ... ok
-test_first_vs_repeat (test_unit.TestHelpers.test_first_vs_repeat) ... ok
-test_guess_fix_prefers_most_specific (test_unit.TestHelpers.test_guess_fix_prefers_most_specific) ... /workspace/work/contextcon/tests/test_unit.py:43: ResourceWarning: unclosed file <_io.TextIOWrapper name='/workspace/work/contextcon/app/data/fixes.json' mode='r' encoding='UTF-8'>
-  d.fixes = json.load(open(os.path.join(nt.DATA, "fixes.json")))
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-ok
-test_relabel_splits_measured_and_modelled (test_unit.TestHelpers.test_relabel_splits_measured_and_modelled) ... ok
+test_first_vs_repeat_splits_wall_meko_sleep_and_polls (test_unit.TestHelpers.test_first_vs_repeat_splits_wall_meko_sleep_and_polls) ... ok
+test_kb_learning_label_comes_from_doc_section_not_ground_truth (test_unit.TestHelpers.test_kb_learning_label_comes_from_doc_section_not_ground_truth) ... ok
+test_relabel_old_run_reconstructs_polling_and_regrades_with_rubric (test_unit.TestHelpers.test_relabel_old_run_reconstructs_polling_and_regrades_with_rubric) ... ok
 test_scrub_removes_ids_emails_tokens (test_unit.TestHelpers.test_scrub_removes_ids_emails_tokens) ... ok
 test_scrub_replaces_known_account_uuid_with_or_without_dashes (test_unit.TestHelpers.test_scrub_replaces_known_account_uuid_with_or_without_dashes) ... ok
+test_label_on_ticket_cannot_change_the_pipeline (test_unit.TestIsolation.test_label_on_ticket_cannot_change_the_pipeline) ... ok
+ok
+test_extraction_mode_logs_an_estimate_and_zero_real_calls (test_unit.TestLLMUsage.test_extraction_mode_logs_an_estimate_and_zero_real_calls) ... ok
+test_kb_answer_passes_provider_usage_to_track_token_usage (test_unit.TestLLMUsage.test_kb_answer_passes_provider_usage_to_track_token_usage) ... ok
+test_reuse_reply_logs_provider_usage (test_unit.TestLLMUsage.test_reuse_reply_logs_provider_usage) ... ok
 test_curator_promotes_verified_and_replays (test_unit.TestRouting.test_curator_promotes_verified_and_replays) ... ok
+test_curator_skips_log_rows_from_before_this_run (test_unit.TestRouting.test_curator_skips_log_rows_from_before_this_run) ... ok
 test_documented_issue_is_answered_from_kb_and_saved (test_unit.TestRouting.test_documented_issue_is_answered_from_kb_and_saved) ... ok
+test_foreign_namespace_learning_is_not_reused (test_unit.TestRouting.test_foreign_namespace_learning_is_not_reused) ... ok
+test_handoff_polling_is_counted_and_attributed (test_unit.TestRouting.test_handoff_polling_is_counted_and_attributed) ... ok
 test_live_unknown_issue_saves_nothing_unverified (test_unit.TestRouting.test_live_unknown_issue_saves_nothing_unverified) ... ok
 test_memory_hit_is_reused_without_tier2 (test_unit.TestRouting.test_memory_hit_is_reused_without_tier2) ... ok
 test_recorded_events_are_scrubbed (test_unit.TestRouting.test_recorded_events_are_scrubbed) ... ok
@@ -17,15 +30,9 @@ test_shared_knowledge_hit_is_reused (test_unit.TestRouting.test_shared_knowledge
 test_undocumented_issue_goes_to_human_once_and_is_saved (test_unit.TestRouting.test_undocumented_issue_goes_to_human_once_and_is_saved) ... ok
 test_weak_memory_is_not_reused (test_unit.TestRouting.test_weak_memory_is_not_reused) ... ok
 test_wrong_answer_is_reopened_and_corrected (test_unit.TestRouting.test_wrong_answer_is_reopened_and_corrected) ... ok
-test_health_never_exposes_key (test_unit.TestServer.test_health_never_exposes_key) ... /workspace/work/contextcon/tests/../app/server.py:27: ResourceWarning: unclosed file <_io.TextIOWrapper name='/workspace/work/contextcon/app/state.json' mode='r' encoding='UTF-8'>
-  return json.load(open(p))["datapack_id"] if os.path.exists(p) else None
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/workspace/work/contextcon/tests/test_unit.py:179: ResourceWarning: unclosed file <_io.TextIOWrapper name='/workspace/work/contextcon/tests/../web/app.js' mode='r' encoding='UTF-8'>
-  web = open(os.path.join(os.path.dirname(__file__), "..", "web", "app.js")).read()
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
 
 ----------------------------------------------------------------------
-Ran 16 tests in 0.029s
+Ran 31 tests in 0.056s
 
 OK

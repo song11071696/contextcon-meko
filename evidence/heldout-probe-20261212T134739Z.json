@@ -1,0 +1,259 @@
+{
+ "summary": {
+  "probes": 6,
+  "reused": 3,
+  "reused_from_this_namespace": 3,
+  "reply_correct_by_rubric": 4,
+  "meko_calls": 40,
+  "namespace": "run-20261212-133235",
+  "code_commit": "fabef5cfb00818c113e7388344e7325d21e067a3"
+ },
+ "rows": [
+  {
+   "probe": "PROBE-1",
+   "issue": "tracking-csv-utc",
+   "text": "Our carrier-scan export file has all the event times one hour behind what the web app shows. Is the download using a different time zone?",
+   "route": "reuse",
+   "via": "shared",
+   "reuse_score": 0.813,
+   "reused_learning_ticket": "T-114",
+   "reused_memory_id": "7d3796b5-b582-4e8a-9354-49ade99d23e2",
+   "foreign_ns_candidates": [],
+   "reply_correct_by_rubric": true,
+   "facts": [
+    {
+     "fact": "cause: exports are written in UTC",
+     "ok": true
+    },
+    {
+     "fact": "fix: set export_timezone",
+     "ok": true
+    }
+   ],
+   "wall_ms": 6228,
+   "meko_ms": 6098,
+   "meko_calls": 5,
+   "context_search": {
+    "match_quality": []
+   },
+   "knowledgebase_search": {
+    "sources": [
+     "memory"
+    ],
+    "rerank": [
+     "0.8132088379470704"
+    ],
+    "ns_tags_seen": [
+     "run-20261212-133235"
+    ]
+   },
+   "conversation_id": "cd0281f528d04fd08f1dc9201badba83",
+   "answer": "Hi there, we've seen this before. Root cause: since the November 2026 reports release, tracking CSV exports are written in UTC by default. Fix: set export_timezone in Dashboard > Reports > Settings (or pass ?export_timezone=Europe/Berlin to the export URL); existing exports must be regenerated."
+  },
+  {
+   "probe": "PROBE-2",
+   "issue": "eu-ioss",
+   "text": "Buyers in Portugal keep rejecting deliveries because the courier wants them to pay import tax at the door, all orders are around 40 EUR.",
+   "route": "escalate",
+   "via": "human-pending",
+   "reuse_score": null,
+   "reused_learning_ticket": null,
+   "reused_memory_id": null,
+   "foreign_ns_candidates": [],
+   "reply_correct_by_rubric": false,
+   "facts": [
+    {
+     "fact": "fix: pass the merchant's IOSS number",
+     "ok": false
+    },
+    {
+     "fact": "cause: recipient asked to pay VAT on delivery",
+     "ok": false
+    }
+   ],
+   "wall_ms": 5017,
+   "meko_ms": 5012,
+   "meko_calls": 6,
+   "context_search": {
+    "match_quality": []
+   },
+   "knowledgebase_search": {
+    "sources": [
+     "memory"
+    ],
+    "rerank": [
+     "0.355322900468329"
+    ],
+    "ns_tags_seen": []
+   },
+   "conversation_id": "ecb16b216f4c4e2085c346ad0fe92bde",
+   "answer": "Thanks - this one needs a human engineer. We have queued it and will reply with a verified fix."
+  },
+  {
+   "probe": "PROBE-3",
+   "issue": "zebra-dpi",
+   "text": "We switched the label printer resolution to 300 and now the thermal labels feed out with nothing printed on them.",
+   "route": "reuse",
+   "via": "shared",
+   "reuse_score": 0.808,
+   "reused_learning_ticket": "T-102",
+   "reused_memory_id": "82a1d2fa-01e4-43ec-8d96-2f8de83080f0",
+   "foreign_ns_candidates": [
+    {
+     "via": "shared",
+     "id": "255e1c4c-2643-49fc-a672-99078da9818a",
+     "score": 0.893
+    }
+   ],
+   "reply_correct_by_rubric": true,
+   "facts": [
+    {
+     "fact": "cause: ZPL rendered at 203 dpi, printer set to 300 dpi",
+     "ok": true
+    },
+    {
+     "fact": "fix: pass label_dpi=300 or set the printer back to 203 dpi",
+     "ok": true
+    }
+   ],
+   "wall_ms": 4273,
+   "meko_ms": 4267,
+   "meko_calls": 5,
+   "context_search": {
+    "match_quality": []
+   },
+   "knowledgebase_search": {
+    "sources": [
+     "memory"
+    ],
+    "rerank": [
+     "0.8926622799279685"
+    ],
+    "ns_tags_seen": [
+     "run-20261212-133235"
+    ]
+   },
+   "conversation_id": "4d06da1a16bf46e88b5d0d1a67b3b106",
+   "answer": "Hi there, we've seen this before. Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD420/ZD620 units set to 300 dpi print a blank or tiny label. Fix: pass label_dpi=300 when creating ZPL labels (supported since API 2026-09), or switch the printer back to 203 dpi in the driver. PDF labels are not affected."
+  },
+  {
+   "probe": "PROBE-4",
+   "issue": "shopify-dup-labels",
+   "text": "Whenever someone on our team changes an order in the Shopify admin, a second postage label gets purchased automatically.",
+   "route": "reuse",
+   "via": "shared",
+   "reuse_score": 0.96,
+   "reused_learning_ticket": "T-105",
+   "reused_memory_id": "3ae2efa4-ebad-4203-9e24-ea03a5cd57f0",
+   "foreign_ns_candidates": [],
+   "reply_correct_by_rubric": true,
+   "facts": [
+    {
+     "fact": "cause: bug in the Shopify app on order edit/update",
+     "ok": true
+    },
+    {
+     "fact": "fix: upgrade to v3.2.1 or turn off auto-buy on order update",
+     "ok": true
+    }
+   ],
+   "wall_ms": 4337,
+   "meko_ms": 4332,
+   "meko_calls": 5,
+   "context_search": {
+    "match_quality": []
+   },
+   "knowledgebase_search": {
+    "sources": [
+     "memory"
+    ],
+    "rerank": [
+     "0.9600919832106835"
+    ],
+    "ns_tags_seen": [
+     "run-20261212-133235"
+    ]
+   },
+   "conversation_id": "f5f034c963da4542a56f865b74c0c3ba",
+   "answer": "Hi there, we've seen this before. Root cause: bug in the Parcelly Shopify app v3.2.0 - editing an order fires orders/updated and the app buys a second label. Fix: upgrade the app to v3.2.1 (or turn off 'Auto-buy on order update' in app settings) and void the duplicate labels; UPS/FedEx duplicates must be voided within 24 hours."
+  },
+  {
+   "probe": "PROBE-5",
+   "issue": "eu-webhook-ips",
+   "text": "Our Amsterdam account stopped receiving any event callbacks after we locked down the firewall to your published address list.",
+   "route": "escalate",
+   "via": "human-pending",
+   "reuse_score": null,
+   "reused_learning_ticket": null,
+   "reused_memory_id": null,
+   "foreign_ns_candidates": [],
+   "reply_correct_by_rubric": false,
+   "facts": [
+    {
+     "fact": "cause/fix: EU-region webhooks come from separate (Frankfurt) ranges listed at ?region=eu",
+     "ok": false
+    },
+    {
+     "fact": "fix: allowlist those ranges",
+     "ok": false
+    }
+   ],
+   "wall_ms": 4862,
+   "meko_ms": 4857,
+   "meko_calls": 6,
+   "context_search": {
+    "match_quality": []
+   },
+   "knowledgebase_search": {
+    "sources": [
+     "memory"
+    ],
+    "rerank": [
+     "0.17895762173133697"
+    ],
+    "ns_tags_seen": [
+     "run-20261212-133235"
+    ]
+   },
+   "conversation_id": "aa1225ccf51342c8b2b6dcf3c102d8b8",
+   "answer": "Thanks - this one needs a human engineer. We have queued it and will reply with a verified fix."
+  },
+  {
+   "probe": "PROBE-6",
+   "issue": "auth-clock-skew",
+   "text": "Some of our app servers get signature_expired on signed calls while others with identical code are fine.",
+   "route": "escalate",
+   "via": "kb",
+   "reuse_score": null,
+   "reused_learning_ticket": null,
+   "reused_memory_id": null,
+   "foreign_ns_candidates": [],
+   "reply_correct_by_rubric": true,
+   "facts": [
+    {
+     "fact": "requests more than 300 s off are rejected",
+     "ok": true
+    },
+    {
+     "fact": "fix: sync the clock (NTP) or compute an offset from the Date header",
+     "ok": true
+    }
+   ],
+   "wall_ms": 11956,
+   "meko_ms": 8943,
+   "meko_calls": 13,
+   "context_search": {
+    "match_quality": []
+   },
+   "knowledgebase_search": {
+    "sources": [],
+    "rerank": [
+     "0.7684031281920193"
+    ],
+    "ns_tags_seen": []
+   },
+   "conversation_id": "45136cc8c81047c5a590d592b25974ec",
+   "answer": "Hi there, The client sends X-Parcelly-Timestamp (unix seconds) and X-Parcelly-Signature = HMAC-SHA256(secret, timestamp + \".\" + body). Requests whose timestamp is more than 300 seconds away from Parcelly server time are rejected with 401 signature_expired. The usual root cause is clock drift on the merchant's server: fix by enabling NTP (timedatectl set-ntp true) or using the Date header from our response to compute an offset. (Source: Parcelly API - Authentication and API keys > Signed requests (HMAC))"
+  }
+ ]
+}
