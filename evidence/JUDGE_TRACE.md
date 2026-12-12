@@ -1,7 +1,9 @@
 # Judge trace: zebra-dpi (memory 255e1c4c-2643-49fc-a672-99078da9818a)
 
-First: T-102 by `nevertwice:triage-email` - 12000 ms, 14 steps, human=True.
-Reuse: T-201 by `nevertwice:triage-chat` (learned by `nevertwice:solver`) - 3815 ms, 6 steps, via shared (rerank 0.997).
+First: T-102 by `nevertwice:triage-email` - 12000 ms, 14 steps (13 Meko calls + 1 human hand-off), human=True.
+Reuse: T-201 by `nevertwice:triage-chat` (learned by `nevertwice:solver`) - 3815 ms, 5 steps (5 Meko calls), via shared (rerank 0.997).
+
+Steps = Meko calls + human hand-offs (measured). Real LLM calls in this run: 0 (extraction mode).
 
 ## 1. Tier-1 triage (email bot) finds nothing reusable and hands off
 

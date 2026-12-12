@@ -11,7 +11,10 @@ xdg-open web/index.html   # macOS: open web/index.html ; Windows: start web\inde
 # or serve it
 python3 -m http.server -d web 8000   # http://localhost:8000
 ```
-Read **Overview → Judge trace → Tickets → Curation**. Click any ticket (or `#tickets/T-106`) to see every Meko call it made.
+Or open it hosted, no clone, pinned to a commit (read-only, Live ask off):
+`https://rawcdn.githack.com/song11071696/contextcon-meko/<SHA>/web/index.html` (replace `<SHA>` with a full commit SHA from `git log`). `web/` uses only relative paths and loads its data from `data/run.js` + `data/trace.js`, so no `fetch` and no server are needed.
+
+Read **Overview → Judge trace → Tickets → Curation**. The recorded run made **0 real LLM calls (extraction mode)**; the Overview marks every number as measured or modelled. Click any ticket (or `#tickets/T-106`) to see every Meko call it made.
 
 ## B. Full pipeline on your own Meko datapack (~6 minutes)
 
@@ -34,7 +37,7 @@ Quota used by one full run on Meko Free (one-time allowances): about 56 KB searc
 ```bash
 set -a; . ./.env; set +a        # MEKO_API_KEY (+ MEKO_DATAPACK_ID, or app/state.json from step B)
 python app/server.py --port 8080
-# open http://localhost:8080 → "Live ask" appears; try:
+# open http://localhost:8080 → "Live ask" appears (only on localhost/127.0.0.1 or with ?live=1); try:
 #   "our new 300 dpi Zebra prints blank ZPL labels"
 ```
 The browser only talks to `/api/ask`; the key never leaves the server. `/api/ask` is rate-limited (6/min by default, `ASK_PER_MINUTE`).
@@ -42,7 +45,7 @@ The browser only talks to `/api/ask`; the key never leaves the server. `/api/ask
 ## Tests
 
 ```bash
-python -m unittest discover -s tests -v      # 15 unit tests, Meko mocked, no network
+python -m unittest discover -s tests -v      # 16 unit tests, Meko mocked, no network
 python tests/integration_meko.py             # 13 real-Meko checks incl. a live ask through the server; writes evidence/integration-*.jsonl
 ```
 

@@ -184,8 +184,12 @@ class Desk:
         out["meko_calls"] = len(evs)
         out["meko_ms"] = sum(e["ms"] for e in evs)
         out["event_seq"] = [evs[0]["seq"], evs[-1]["seq"]] if evs else None
-        # steps = Meko tool calls + LLM calls + human hand-offs (a human step is real work the timer does not capture)
-        out["steps"] = len(evs) + out.get("llm_calls", 0) + (1 if out.get("human") else 0)
+        # MEASURED steps = Meko tool calls + human hand-offs (a human step is real work the timer does not capture).
+        # LLM calls are kept apart: in extraction mode (no LLM_API_KEY) no model is called, so `llm_calls` is the
+        # MODELLED number of calls the same pipeline would make in LLM mode, and `real_llm_calls` is 0.
+        out["steps"] = out["measured_steps"] = len(evs) + (1 if out.get("human") else 0)
+        out["modelled_llm_calls"] = out.get("llm_calls", 0)
+        out["real_llm_calls"] = out.get("llm_calls", 0) if os.environ.get("LLM_API_KEY") else 0
         return out
 
     def _handle(self, t, triage_agent):
@@ -467,10 +471,52 @@ def first_vs_repeat(results):
                     "avg_wall_ms": round(sum(r["wall_ms"] for r in rs) / n), "avg_meko_ms": round(sum(r["meko_ms"] for r in rs) / n),
                     "avg_prompt_tokens": round(sum(r["prompt_tokens"] for r in rs) / n, 1),
                     "avg_steps": round(sum(r["steps"] for r in rs) / n, 2),
+                    "avg_meko_calls": round(sum(r.get("meko_calls", 0) for r in rs) / n, 2),
+                    "real_llm_calls": sum(r.get("real_llm_calls", 0) for r in rs),
                     "human_escalations": sum(1 for r in rs if r["human"]), "tier2_escalations": sum(1 for r in rs if r["route"] == "escalate"),
                     "reused": sum(1 for r in rs if r["route"] == "reuse"), "llm_calls": sum(r["llm_calls"] for r in rs),
                     "correct": sum(1 for r in rs if r["correct"])}
     return table
+
+
+def repeat_escalations(results):
+    """Repeats (fix already seen earlier in the run) that still went to Tier-2, with the scores the run recorded."""
+    seen, out = {}, []
+    for r in results:
+        if r["truth"] in seen and r["route"] == "escalate":
+            docs = [k.get("rerank") or 0 for k in r.get("kb_chunks", []) if k.get("source", "document") == "document"]
+            out.append({"id": r["id"], "fix": r["truth"], "first_seen": seen[r["truth"]], "via": r.get("via"),
+                        "best_doc_rerank": round(max(docs, default=0), 3)})
+        seen.setdefault(r["truth"], r["id"])
+    return out
+
+
+# What each number is. MEASURED = observed in the recorded run; MODELLED = computed from the run, not executed.
+METRIC_LABELS = {
+    "measured": ["wall time (excl. human time)", "Meko calls", "steps = Meko calls + human hand-offs",
+                 "Tier-2 escalations", "human hand-offs (routing decisions; the engineer is simulated)", "reuse count",
+                 "accuracy vs synthetic ground truth"],
+    "modelled": ["llm_calls = LLM calls the pipeline would make in LLM mode (real calls are real_llm_calls)",
+                 "prompt_tokens = cl100k count of the prompt each approach would send (estimate, nothing was sent)",
+                 "stateless RAG and naive baselines: not executed; tokens, calls and hand-offs derived by rule from the same tickets"],
+}
+
+
+def relabel(run):
+    """Re-derive measured vs modelled metrics from a recorded run's own fields (no new Meko or LLM calls).
+    Runs recorded before this split stored steps = Meko calls + modelled LLM calls + human hand-offs;
+    that value is kept as steps_incl_modelled_llm and `steps` becomes the measured value."""
+    llm_mode = bool(run.get("llm_mode"))
+    for r in run["results"]:
+        if "measured_steps" not in r:
+            r["steps_incl_modelled_llm"] = r["steps"]
+            r["steps"] = r["measured_steps"] = r["meko_calls"] + (1 if r.get("human") else 0)
+            r["modelled_llm_calls"] = r.get("llm_calls", 0)
+            r["real_llm_calls"] = r.get("llm_calls", 0) if llm_mode else 0
+    run["summary"] = summarize(run["results"])
+    run["summary"]["real_llm_calls"] = run["summary"]["nevertwice"]["real_llm_calls"]
+    run["metric_labels"] = METRIC_LABELS
+    return run
 
 
 def summarize(results):
@@ -482,7 +528,8 @@ def summarize(results):
         first_seen.add(r["truth"])
     return {
         "tickets": len(results),
-        "nevertwice": {"prompt_tokens": S("prompt_tokens"), "llm_calls": S("llm_calls"), "human_escalations": sum(r["human"] for r in results),
+        "nevertwice": {"prompt_tokens": S("prompt_tokens"), "llm_calls": S("llm_calls"),
+                        "real_llm_calls": sum(r.get("real_llm_calls", 0) for r in results), "human_escalations": sum(r["human"] for r in results),
                         "tier2_escalations": sum(r["route"] == "escalate" for r in results),
                         "reopened": sum(1 for r in results if r.get("reopened")),
                         "first_contact_correct": sum(1 for r in results if r.get("first_contact_correct")),
@@ -492,6 +539,7 @@ def summarize(results):
                            "human_escalations": sum(r["rag_human"] for r in results)},
         "naive_full_context": {"prompt_tokens": S("naive_tokens"), "llm_calls": len(results), "human_escalations": naive_h},
         "first_vs_repeat": first_vs_repeat(results),
+        "repeat_escalations": repeat_escalations(results),
         "meko_reported_tokens_saved": sum(((r.get("meko_token_savings") or {}).get("tokens_saved") or 0) for r in results),
     }
 
@@ -565,13 +613,14 @@ def cmd_run(budget_s=95, fresh=False):
         ck["engineering"] = desk.engineering_digest(); save()
     results = ck["results"]
     summary = summarize(results)
+    summary["real_llm_calls"] = summary["nevertwice"]["real_llm_calls"]
     calls = {}
     for e in desk.rec.events:
         calls[e["tool"]] = calls.get(e["tool"], 0) + 1
     run = {"run_id": ck["run_id"], "datapack_id": dp, "datapack_name": s.get("datapack_name"), "thresholds":
            {"REUSE_MEMORY_MIN": REUSE_MEMORY_MIN, "REUSE_SHARED_MIN": REUSE_SHARED_MIN, "KB_ANSWER_MIN": KB_ANSWER_MIN},
            "llm_mode": bool(os.environ.get("LLM_API_KEY")), "summary": summary, "meko_calls": calls, "results": results,
-           "curation": ck["curation"], "engineering": ck.get("engineering"), "events": desk.rec.events}
+           "curation": ck["curation"], "engineering": ck.get("engineering"), "events": desk.rec.events, "metric_labels": METRIC_LABELS}
     os.makedirs(RUNS, exist_ok=True)
     path = os.path.join(RUNS, f"run-{ck['run_id']}.json")
     json.dump(run, open(path, "w"), indent=1, ensure_ascii=False)

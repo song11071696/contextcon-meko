@@ -24,27 +24,28 @@ slides = [
  <tr><td>Conversations + reasoning/plan</td><td>hand-off and decision traces; track_token_usage</td></tr>
  <tr><td>artifact_put / get</td><td>full write-ups handed between agents whole</td></tr>
  <tr><td>selflearning_status / query_log / verify</td><td>prove weak searches become strong after learning</td></tr></table>""",
- f"""<h3>Results: first occurrence vs repeat</h3><p class=small>Real recorded run, 32 synthetic tickets, {len(run['events'])} real Meko calls</p>
- <table><tr><th></th><th>First ({F['tickets']})</th><th>Repeat ({R['tickets']})</th></tr>
- <tr><td>Avg time to resolve</td><td>{F['avg_wall_ms']/1000:.1f} s</td><td class=g>{R['avg_wall_ms']/1000:.1f} s</td></tr>
- <tr><td>Avg steps</td><td>{F['avg_steps']}</td><td class=g>{R['avg_steps']}</td></tr>
- <tr><td>Avg prompt tokens</td><td>{F['avg_prompt_tokens']}</td><td class=g>{R['avg_prompt_tokens']}</td></tr>
+ f"""<h3>Results: first occurrence vs repeat</h3><p class=small>Recorded run, 32 synthetic tickets, {len(run['events'])} real Meko calls · <b>Real LLM calls in this run: {S.get('real_llm_calls', 0)} (extraction mode)</b></p>
+ <table><tr><th>MEASURED</th><th>First ({F['tickets']})</th><th>Repeat ({R['tickets']})</th></tr>
+ <tr><td>Avg time to resolve (excl. human time, no LLM latency)</td><td>{F['avg_wall_ms']/1000:.1f} s</td><td class=g>{R['avg_wall_ms']/1000:.1f} s</td></tr>
+ <tr><td>Avg steps (Meko calls + human hand-offs)</td><td>{F['avg_steps']}</td><td class=g>{R['avg_steps']}</td></tr>
  <tr><td>Tier-2 escalations</td><td>{F['tier2_escalations']}/{F['tickets']}</td><td class=g>{R['tier2_escalations']}/{R['tickets']}</td></tr>
- <tr><td>Answered by reuse</td><td>0</td><td class=g>{R['reused']}</td></tr></table>
- <p class=small>Human time excluded from wall time; human hand-offs counted separately.</p>""",
- f"""<h3>Against baselines (same 32 tickets)</h3><table><tr><th></th><th>NeverTwice</th><th>Stateless RAG</th><th>Naive full context</th></tr>
- <tr><td>Prompt tokens</td><td class=g>{N['prompt_tokens']:,}</td><td>{G['prompt_tokens']:,}</td><td>{V['prompt_tokens']:,}</td></tr>
- <tr><td>LLM calls</td><td>{N['llm_calls']}</td><td>{G['llm_calls']}</td><td>{V['llm_calls']}</td></tr>
- <tr><td>Human hand-offs</td><td class=g>{N['human_escalations']}</td><td>{G['human_escalations']}</td><td>{V['human_escalations']}</td></tr></table>
- <ul><li>96% fewer prompt tokens than naive; 9 fewer human hand-offs than stateless RAG</li><li>31/32 right at first contact; the one miss was re-opened and corrected with memory_update</li></ul>
- <p class=small>Tokens counted with cl100k on the exact prompt each approach sends; recorded run in extractive mode (no LLM called).</p>""",
+ <tr><td>Answered by reuse</td><td>0</td><td class=g>{R['reused']}</td></tr>
+ <tr><th>MODELLED (not executed)</th><th></th><th></th></tr>
+ <tr><td>Est. prompt tokens per ticket</td><td>{F['avg_prompt_tokens']}</td><td>{R['avg_prompt_tokens']}</td></tr></table>
+ <p class=small>{R['tickets'] - R['tier2_escalations']} of {R['tickets']} repeats resolved without Tier-2; {R['tier2_escalations']} escalated ({", ".join(x['id'] for x in S.get('repeat_escalations', []))}: learning not yet promoted, memory below the 0.60 reuse threshold, doc passage below the 0.50 gate). Human time excluded; the engineer is simulated.</p>""",
+ f"""<h3>Modelled comparison with baselines (same 32 tickets)</h3><table><tr><th></th><th>NeverTwice</th><th>Stateless RAG (modelled)</th><th>Naive full context (modelled)</th></tr>
+ <tr><td>Est. prompt tokens (modelled)</td><td class=g>{N['prompt_tokens']:,}</td><td>{G['prompt_tokens']:,}</td><td>{V['prompt_tokens']:,}</td></tr>
+ <tr><td>LLM calls (modelled; real: {N.get('real_llm_calls', 0)})</td><td>{N['llm_calls']}</td><td>{G['llm_calls']}</td><td>{V['llm_calls']}</td></tr>
+ <tr><td>Human hand-offs (NeverTwice measured; baselines by rule)</td><td class=g>{N['human_escalations']}</td><td>{G['human_escalations']}</td><td>{V['human_escalations']}</td></tr></table>
+ <ul><li>Estimated prompts 96% smaller than the modelled naive agent; 9 fewer human hand-offs than modelled stateless RAG</li><li>31/32 right at first contact (measured); the one miss was re-opened and corrected with memory_update</li></ul>
+ <p class=small>Baselines were not executed. Prompt tokens = cl100k count of the prompt each approach would send; nothing was sent to a model.</p>""",
  f"""<h3>Judge trace: learn once, reuse by another agent</h3><img src="{img('04-trace-top.png')}">""",
  f"""<h3>Promote to shared, then cross-agent reuse</h3><div class=two><img src="{img('06-trace-curator.png')}"><img src="{img('07-trace-reuse.png')}"></div>""",
  f"""<h3>Self-learning and correction</h3><div class=two><img src="{img('11-curation.png')}"><img src="{img('10-reopened.png')}"></div>""",
  """<h3>Built to be checked</h3><ul><li>Static replay of the real run: every Meko call with timestamp, agent and ids</li>
- <li>15 unit tests (Meko mocked) + 13-check live integration test with scrubbed evidence log</li>
+ <li>16 unit tests (Meko mocked) + 13-check live integration test with scrubbed evidence log</li>
  <li>Key stays server-side; responses scrubbed of account ids; secret scan before commit</li>
- <li>Limits: synthetic data, simulated human engineer, thresholds tuned on dev runs</li></ul>
+ <li>Limits: synthetic data, simulated human engineer, thresholds tuned on dev runs, 0 real LLM calls (extraction mode)</li></ul>
  <h3>Next</h3><ul><li>Plug in Zendesk/Intercom webhooks; LLM mode on by default</li><li>Datapack sharing per team; Claude Code / Cursor engineers on the same datapack</li></ul>
  <p class=small>github.com/song11071696/contextcon-meko · MIT</p>""",
 ]

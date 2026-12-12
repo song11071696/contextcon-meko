@@ -1,9 +1,11 @@
+$ python3 -m unittest discover -s tests -v   # 2026-12-12T08:20:55Z
 test_extractive_answer_picks_fix_sentence (test_unit.TestHelpers.test_extractive_answer_picks_fix_sentence) ... ok
 test_first_vs_repeat (test_unit.TestHelpers.test_first_vs_repeat) ... ok
 test_guess_fix_prefers_most_specific (test_unit.TestHelpers.test_guess_fix_prefers_most_specific) ... /workspace/work/contextcon/tests/test_unit.py:43: ResourceWarning: unclosed file <_io.TextIOWrapper name='/workspace/work/contextcon/app/data/fixes.json' mode='r' encoding='UTF-8'>
   d.fixes = json.load(open(os.path.join(nt.DATA, "fixes.json")))
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
+test_relabel_splits_measured_and_modelled (test_unit.TestHelpers.test_relabel_splits_measured_and_modelled) ... ok
 test_scrub_removes_ids_emails_tokens (test_unit.TestHelpers.test_scrub_removes_ids_emails_tokens) ... ok
 test_scrub_replaces_known_account_uuid_with_or_without_dashes (test_unit.TestHelpers.test_scrub_replaces_known_account_uuid_with_or_without_dashes) ... ok
 test_curator_promotes_verified_and_replays (test_unit.TestRouting.test_curator_promotes_verified_and_replays) ... ok
@@ -18,12 +20,12 @@ test_wrong_answer_is_reopened_and_corrected (test_unit.TestRouting.test_wrong_an
 test_health_never_exposes_key (test_unit.TestServer.test_health_never_exposes_key) ... /workspace/work/contextcon/tests/../app/server.py:27: ResourceWarning: unclosed file <_io.TextIOWrapper name='/workspace/work/contextcon/app/state.json' mode='r' encoding='UTF-8'>
   return json.load(open(p))["datapack_id"] if os.path.exists(p) else None
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/workspace/work/contextcon/tests/test_unit.py:160: ResourceWarning: unclosed file <_io.TextIOWrapper name='/workspace/work/contextcon/tests/../web/app.js' mode='r' encoding='UTF-8'>
+/workspace/work/contextcon/tests/test_unit.py:179: ResourceWarning: unclosed file <_io.TextIOWrapper name='/workspace/work/contextcon/tests/../web/app.js' mode='r' encoding='UTF-8'>
   web = open(os.path.join(os.path.dirname(__file__), "..", "web", "app.js")).read()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
 
 ----------------------------------------------------------------------
-Ran 15 tests in 0.029s
+Ran 16 tests in 0.029s
 
 OK

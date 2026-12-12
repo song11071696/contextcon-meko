@@ -18,3 +18,4 @@ textarea{width:100%;background:var(--panel);color:var(--ink);border:1px solid va
 button{margin-top:8px;background:var(--acc);color:#04140a;border:0;border-radius:6px;padding:8px 16px;font-weight:700;cursor:pointer}
 footer{color:var(--mute);font-size:12.5px;text-align:center;padding:22px}
 .big{font-size:22px;font-weight:800}
+.grid td.sect{color:var(--acc2);font-weight:600;font-size:12px;letter-spacing:.04em;padding-top:12px}

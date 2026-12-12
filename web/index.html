@@ -12,13 +12,13 @@
   <h1>No support agent solves the same problem twice.</h1>
   <p class="lead">Three agents (an email bot, a chat bot and a Tier-2 solver) plus a curator share <b>one Meko datapack</b>.
   The first time an issue arrives it is investigated once (from the docs or by a human engineer); the fix is saved as memory with its full write-up as an artifact,
-  the curator promotes verified fixes to shared team knowledge, and every later agent answers the repeat in seconds.</p>
+  the curator promotes verified fixes to shared team knowledge, and later agents answer repeats in seconds (17 of 19 repeats in the recorded run; 2 still went to Tier-2, explained below).</p>
   <p class="note" id="runmeta"></p>
-  <h2>First occurrence vs repeat (real run, 32 synthetic tickets)</h2>
+  <h2>First occurrence vs repeat (recorded run, 32 synthetic tickets)</h2>
   <table id="fvr" class="grid"></table>
-  <h2>Against two baselines on the same 32 tickets</h2>
+  <h2>Modelled comparison with two baselines on the same 32 tickets</h2>
   <table id="base" class="grid"></table>
-  <p class="note">Token figures are prompt tokens counted with the cl100k tokenizer on the exact context each approach would send to an LLM. The recorded run used extractive mode (no LLM was called). Human time is not inside wall time; human hand-offs are counted separately. See README &rarr; Metrics for method and caveats.</p>
+  <p class="note"><b>Measured vs modelled.</b> Real LLM calls in this run: 0 (extraction mode: answers were extracted from Meko results, no model was called). Measured: wall time, Meko calls, steps (= Meko calls + human hand-offs), Tier-2 escalations, human hand-offs (the engineer is simulated from fixture notes), reuse and accuracy against synthetic ground truth. Modelled/estimated: "LLM calls" (calls the pipeline would make in LLM mode) and prompt tokens (cl100k count of the prompt each approach would send; nothing was sent); both baselines were not executed. Human time is not inside wall time. See README &rarr; Results for method and caveats.</p>
   <h2>Meko surfaces used in this run</h2>
   <div id="calls" class="chips"></div>
 </section>
@@ -49,6 +49,6 @@
   <div id="ask-out"></div>
 </section>
 </main>
-<footer>NeverTwice &middot; ContextCon (Meko by YugabyteDB) &middot; Parcelly, its customers and tickets are synthetic. Static replay of a recorded run.</footer>
+<footer>NeverTwice &middot; ContextCon (Meko by YugabyteDB) &middot; Parcelly, its customers and tickets are synthetic. Read-only static replay of a recorded run.</footer>
 <script src="data/run.js"></script><script src="data/trace.js"></script><script src="app.js"></script>
 </body></html>

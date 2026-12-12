@@ -79,6 +79,21 @@ class TestHelpers(unittest.TestCase):
         t = first_vs_repeat(rs)
         self.assertEqual(t["first"]["tickets"], 1); self.assertEqual(t["repeat"]["reused"], 1); self.assertEqual(t["repeat"]["avg_steps"], 4)
 
+    def test_relabel_splits_measured_and_modelled(self):
+        base = {"wall_ms": 1, "meko_ms": 1, "prompt_tokens": 10, "correct": True, "kb_chunks": [{"rerank": 0.3, "source": "document"}],
+                "naive_tokens": 100, "rag_tokens": 10, "rag_human": False, "undocumented": False}
+        run = {"llm_mode": False, "results": [
+            dict(base, id="A", truth="f", route="escalate", via="human", human=True, meko_calls=13, llm_calls=0, steps=14),
+            dict(base, id="B", truth="f", route="escalate", via="human", human=True, meko_calls=13, llm_calls=0, steps=14),
+            dict(base, id="C", truth="f", route="reuse", via="memory", human=False, meko_calls=4, llm_calls=1, steps=5)]}
+        r = nt.relabel(run)
+        self.assertEqual([x["steps"] for x in r["results"]], [14, 14, 4])        # LLM call no longer counted as a step
+        self.assertEqual(r["results"][2]["steps_incl_modelled_llm"], 5)
+        self.assertEqual(r["summary"]["real_llm_calls"], 0); self.assertEqual(r["summary"]["nevertwice"]["llm_calls"], 1)
+        self.assertEqual([x["id"] for x in r["summary"]["repeat_escalations"]], ["B"])
+        self.assertEqual(r["summary"]["repeat_escalations"][0]["first_seen"], "A")
+        self.assertEqual(nt.relabel(r)["results"][2]["steps"], 4)                 # idempotent
+
 
 class TestRouting(unittest.TestCase):
     T = {"id": "T-1", "channel": "email", "customer": "Acme", "fix": "webhook-raw-body", "text": "Express webhook signature mismatch"}
@@ -103,6 +118,10 @@ class TestRouting(unittest.TestCase):
         self.assertNotIn("SECRET OTHER CUSTOMER TEXT", out["answer"])  # never echo another customer's ticket
         self.assertNotIn("memory_add", [c[0] for c in d.m.calls])
         self.assertIn("artifact_get", [c[0] for c in d.m.calls])
+        # measured steps = Meko calls + human hand-offs; modelled LLM calls are kept apart and no real LLM call is made
+        self.assertEqual(out["steps"], out["meko_calls"]); self.assertEqual(out["modelled_llm_calls"], 1)
+        if not os.environ.get("LLM_API_KEY"):
+            self.assertEqual(out["real_llm_calls"], 0)
 
     def test_weak_memory_is_not_reused(self):
         mem = [{"id": "m1", "memory": "[fix:po-box] x", "raw_similarity_score": 0.4, "metadata": {"kind": "resolution", "fix_id": "po-box"}}]
