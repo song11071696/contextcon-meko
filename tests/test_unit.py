@@ -7,8 +7,8 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(ROOT, "app")); sys.path.insert(0, os.path.join(ROOT, "eval"))
 import nevertwice as nt
 from nevertwice import Desk, scrub, extractive_answer
-from metrics import first_vs_repeat, relabel
-from grader import grade, ORACLE
+from metrics import first_vs_repeat, relabel, provenance
+from grader import grade, grade_keyword_only, ORACLE
 
 
 class FakeMeko:
@@ -136,6 +136,27 @@ class TestGrader(unittest.TestCase):
     def test_eu_webhook_answer_from_us_docs_fails(self):
         self.assertFalse(grade("eu-webhook-ips", "Webhooks are sent from the IP ranges listed at /ips (US region). Allowlist them."))
 
+    # fix round 3 (audit MEDIUM-2): the keyword rubric must not count negated keywords
+    def test_negated_zebra_reply_fails(self):
+        r = "This is not a 203 dpi problem and label_dpi has no effect."
+        self.assertTrue(grade_keyword_only("zebra-dpi", r))   # the fix-round-2 grader passed it
+        self.assertFalse(grade("zebra-dpi", r))
+
+    def test_negated_ioss_reply_fails(self):
+        r = "IOSS is irrelevant for these parcels, and VAT is not the cause."
+        self.assertTrue(grade_keyword_only("eu-ioss", r))
+        self.assertFalse(grade("eu-ioss", r))
+
+    def test_self_contradicting_reply_fails(self):
+        ok = "Our labels are rendered at 203 dpi; pass label_dpi=300 with the request."
+        self.assertTrue(grade("zebra-dpi", ok))
+        self.assertFalse(grade("zebra-dpi", ok + " Note that label_dpi has no effect on this."))
+        self.assertFalse(grade("eu-ioss", "Pass your IOSS number so buyers are not asked for VAT at the door. IOSS has nothing to do with it."))
+
+    def test_causal_negation_in_a_correct_reply_still_passes(self):
+        self.assertTrue(grade("rates-dim-weight", "The carrier billed dimensional weight because no dimensions were sent. Send length, width and height."))
+        self.assertTrue(grade("po-box", "UPS and FedEx do not deliver to P.O. boxes; ship with USPS or use a street address."))
+
 
 class TestIsolation(unittest.TestCase):
     def test_pipeline_source_never_reads_ground_truth(self):
@@ -144,7 +165,8 @@ class TestIsolation(unittest.TestCase):
         for bad in (r"ground_truth", r"rubric\.json", r"oracle_engineer", r"import grader", r"from grader", r"fixes\.json",
                     r"\[\"truth\"\]", r"get\(\"truth\"\)", r"\bt\[\"fix\"\]", r"\bt\.get\(\"fix\"\)"):
             self.assertIsNone(re.search(bad, src), bad)
-        tickets = json.load(open(os.path.join(ROOT, "app", "data", "tickets.json")))
+        with open(os.path.join(ROOT, "app", "data", "tickets.json"), encoding="utf-8") as f:
+            tickets = json.load(f)
         self.assertTrue(all(set(t) <= {"id", "day", "channel", "customer", "text", "synthetic"} for t in tickets))
 
     def test_label_on_ticket_cannot_change_the_pipeline(self):
@@ -205,11 +227,42 @@ class TestRouting(unittest.TestCase):
         self.assertTrue(out["human"]); self.assertEqual(out["via"], "human"); self.assertEqual(len(out["memory_ids"]), 1)
         self.assertEqual(out["fix_used"], "zebra-dpi")   # the (simulated) engineer labels the fix
 
-    def test_live_unknown_issue_saves_nothing_unverified(self):
+    def test_live_no_trustworthy_doc_passage_writes_nothing(self):
         d = make_desk(kb_hits=[{"chunk_text": "Section: x\n\nunrelated", "rerank_score": 0.1}])
         out = d.handle({"id": "LIVE-1", "channel": "chat", "customer": "there", "text": "my cat ate the printer"}, "nevertwice:triage-chat")
         self.assertEqual(out["via"], "human-pending")
         self.assertNotIn("memory_add", [c[0] for c in d.m.calls])
+
+    def test_live_docs_answer_is_saved_unverified_and_not_promoted(self):
+        # audit MEDIUM-4: live mode (no engineer, no customer) saves docs answers; they must be tagged and kept out of promotion
+        d = make_desk(ns="run-x", kb_hits=[{"chunk_text": WEBHOOK_CHUNK, "rerank_score": 0.97}])
+        out = d.handle(dict(self.T, id="LIVE-2"), "nevertwice:triage-chat")
+        self.assertEqual(out["via"], "kb"); self.assertTrue(out["learning_unverified"])
+        madd = [a for t, a in d.m.calls if t == "memory_add"][0]
+        self.assertIn("[unverified]", madd["text"]); self.assertIs(json.loads(madd["metadata"])["verified"], False)
+        mid = out["memory_ids"][0]
+        d.reuse_counts[mid] = 3                        # even a reused unverified learning is not promoted
+        rep = d.curate("live")
+        self.assertEqual(rep["promoted_detail"], []); self.assertEqual(rep["skipped_unverified"], 1)
+        self.assertNotIn("memory_promote", [c[0] for c in d.m.calls])
+        self.assertTrue(d.confirm_learning(mid))       # a person confirms it -> tag removed, now promotable
+        upd = [a for t, a in d.m.calls if t == "memory_update"][-1]
+        self.assertNotIn("[unverified]", upd["text"])
+        self.assertEqual([p["memory_id"] for p in d.curate("live 2")["promoted_detail"]], [mid])
+
+    def test_harness_docs_answer_is_not_tagged_unverified(self):
+        d = make_desk(engineer=eng_for("webhook-raw-body"), kb_hits=[{"chunk_text": WEBHOOK_CHUNK, "rerank_score": 0.97}])
+        out = d.handle(dict(self.T), "nevertwice:triage-email")
+        madd = [a for t, a in d.m.calls if t == "memory_add"][0]
+        self.assertNotIn("[unverified]", madd["text"]); self.assertNotIn("verified", json.loads(madd["metadata"]))
+        self.assertNotIn("learning_unverified", out)
+
+    def test_reuse_of_unverified_learning_is_flagged_and_reports_its_namespace(self):
+        mem = [{"id": "m1", "memory": "[ns:run-x] [unverified] [fix:kb:x] RESOLVED - x. Symptom: s Resolution: use raw bytes",
+                "raw_similarity_score": 0.9, "metadata": {"kind": "resolution", "fix_id": "kb:x", "ns": "run-x", "verified": False}}]
+        out = make_desk(ns="run-x", memory_hits=mem).handle(dict(self.T), "nevertwice:triage-chat")
+        self.assertEqual(out["route"], "reuse"); self.assertTrue(out["reused_unverified"]); self.assertEqual(out["reused_ns"], "run-x")
+        self.assertNotIn("[unverified]", out["answer"])
 
     def test_wrong_answer_is_reopened_and_corrected(self):
         customer = lambda tid, answer: grade("eu-webhook-ips", answer)   # simulated customer (oracle)
@@ -260,6 +313,15 @@ class TestRouting(unittest.TestCase):
         rep = d.curate("day 1", since=datetime.datetime(2026, 12, 12, 13, 32))
         self.assertEqual(rep["low_searches_this_run"], 1); self.assertEqual([v["query"] for v in rep["verified"]], ["q-new"])
 
+    def test_curator_date_filter_is_fail_closed(self):
+        import datetime
+        d = make_desk()
+        rows = [{"log_id": "BAD", "query": "q-unparseable", "searched_at": "yesterday-ish"},
+                {"log_id": "NEW", "query": "q-new", "searched_at": "2026-12-12T13:40:00Z"}]
+        d.m.call = (lambda orig: (lambda tool, **a: {"rows": rows} if tool == "selflearning_query_log" else orig(tool, **a)))(d.m.call)
+        rep = d.curate("day 1", since=datetime.datetime(2026, 12, 12, 13, 32))
+        self.assertEqual([v["query"] for v in rep["verified"]], ["q-new"])   # unparseable timestamp is skipped, not replayed
+
     def test_curator_promotes_verified_and_replays(self):
         d = make_desk()
         d.memories = {"m1": {"fix": "zebra-dpi", "source": "human", "ticket": "T-1"}, "m2": {"fix": "po-box", "source": "kb", "ticket": "T-2"}}
@@ -275,7 +337,8 @@ class TestServer(unittest.TestCase):
         os.environ["MEKO_API_KEY"] = FAKE_TOKEN
         server = importlib.import_module("server")
         self.assertNotIn(FAKE_TOKEN, json.dumps({"live": server.live_enabled()}))
-        web = open(os.path.join(os.path.dirname(__file__), "..", "web", "app.js")).read()
+        with open(os.path.join(os.path.dirname(__file__), "..", "web", "app.js"), encoding="utf-8") as f:
+            web = f.read()
         self.assertNotIn("MEKO_API_KEY", web); self.assertNotIn("Authorization", web)
         del os.environ["MEKO_API_KEY"]
 
@@ -321,12 +384,43 @@ class TestLLMUsage(unittest.TestCase):
         self.assertEqual(out["route"], "reuse"); self.assertEqual(out["real_llm_calls"], 1)
         self.assertEqual(tt[0]["output_tokens"], 45)
 
+    def test_llm_call_without_provider_usage_is_not_labelled_no_model_called(self):
+        no_usage = lambda url, **kw: FakeResp({"choices": [{"message": {"content": "Compute the HMAC over the raw request bytes; the body is parsed first."}}]})
+        d = make_desk(kb_hits=[{"chunk_text": WEBHOOK_CHUNK, "rerank_score": 0.97}])
+        with mock.patch("requests.post", side_effect=no_usage):
+            out = d.handle({"id": "T-1", "channel": "email", "customer": "A", "text": "Express webhook signature mismatch"}, "nevertwice:triage-email")
+        tt = [a for t, a in d.m.calls if t == "track_token_usage"][0]
+        self.assertEqual(out["real_llm_calls"], 1)
+        self.assertIn("LLM call made", tt["name"]); self.assertNotIn("no model called", tt["name"])
+
     def test_extraction_mode_logs_an_estimate_and_zero_real_calls(self):
         with mock.patch.dict(os.environ, {"LLM_API_KEY": ""}):
             d = make_desk(kb_hits=[{"chunk_text": WEBHOOK_CHUNK, "rerank_score": 0.97}])
             out = d.handle({"id": "T-1", "channel": "email", "customer": "A", "text": "Express webhook signature mismatch"}, "nevertwice:triage-email")
         tt = [a for t, a in d.m.calls if t == "track_token_usage"][0]
         self.assertEqual(out["real_llm_calls"], 0); self.assertEqual(tt["output_tokens"], 0); self.assertTrue(tt["name"].startswith("ESTIMATE"))
+
+
+class TestProvenance(unittest.TestCase):
+    def test_provenance_splits_oracle_text_from_automated_replies(self):
+        note = ORACLE["zebra-dpi"]["engineer_note"]
+        rs = [{"id": "A", "truth": "zebra-dpi", "route": "escalate", "via": "human", "answer": "Hi, " + note, "first_contact_correct": True, "correct": True},
+              {"id": "B", "truth": "webhook-raw-body", "route": "escalate", "via": "kb", "answer": "x", "first_answer": "x", "reopened": True,
+               "corrected_memories": ["mB"], "first_contact_correct": False, "correct": True},
+              {"id": "C", "truth": "zebra-dpi", "route": "reuse", "via": "shared", "reused_learning_ticket": "A", "reused_memory_id": "mA",
+               "answer": "Hi, we've seen this before. " + note, "first_contact_correct": True, "correct": True},
+              {"id": "D", "truth": "webhook-raw-body", "route": "reuse", "via": "memory", "reused_learning_ticket": "B", "reused_memory_id": "mB",
+               "answer": "y", "first_contact_correct": True, "correct": True},
+              {"id": "E", "truth": "po-box", "route": "escalate", "via": "kb", "answer": "z", "first_contact_correct": True, "correct": True},
+              {"id": "F", "truth": "po-box", "route": "reuse", "via": "memory", "reused_learning_ticket": "E", "reused_memory_id": "mE",
+               "answer": "z", "first_contact_correct": True, "correct": True}]
+        p = provenance(rs)
+        self.assertEqual(p["first_reply"]["oracle_note"]["n"], 1)
+        self.assertEqual((p["first_reply"]["reuse_oracle_learning"]["oracle_written"], p["first_reply"]["reuse_oracle_learning"]["oracle_corrected"]), (1, 1))
+        self.assertEqual(p["first_reply"]["reuse_docs_learning"]["n"], 1); self.assertEqual(p["first_reply"]["docs_extraction"]["n"], 2)
+        self.assertEqual(p["first_contact"]["not_oracle_text"], {"n": 3, "correct": 2})
+        self.assertEqual(p["after_reopen"]["oracle_text"]["n"], 4)   # A, C, D (corrected learning) + B re-opened
+        self.assertTrue(p["reliable"])
 
 
 class TestCleanStart(unittest.TestCase):
@@ -337,6 +431,18 @@ class TestCleanStart(unittest.TestCase):
         with open(os.path.join(ROOT, "eval", "harness.py")) as f:
             src = f.read()
         self.assertIn("--until-done", src); self.assertIn("msvcrt", src)
+
+    def test_meko_client_fails_clearly_without_a_key(self):
+        from meko import Meko, MekoError
+        with mock.patch.dict(os.environ, {"MEKO_API_KEY": "", "ALLOW_KEYLESS": ""}):
+            with self.assertRaises(MekoError) as cm:
+                Meko(api_key="").call("conversation_create", title="x")
+        self.assertIn("MEKO_API_KEY is not set", str(cm.exception))
+
+    def test_heldout_probe_namespace_count_checks_the_namespace(self):
+        with open(os.path.join(ROOT, "tests", "heldout_probe.py"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn('r.get("reused_ns") == ns', src)
 
     def test_integration_test_does_not_default_to_keyless(self):
         with open(os.path.join(ROOT, "tests", "integration_meko.py")) as f:

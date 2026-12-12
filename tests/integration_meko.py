@@ -22,7 +22,10 @@ m = Meko(log=rec)
 if not os.environ.get("MEKO_API_KEY") and os.environ.get("ALLOW_KEYLESS") != "1":
     sys.exit("set MEKO_API_KEY (or ALLOW_KEYLESS=1 if a gateway injects the key on the wire)")
 state = load_state()
-dp = os.environ.get("MEKO_DATAPACK_ID") or state["datapack_id"]
+dp = os.environ.get("MEKO_DATAPACK_ID") or state.get("datapack_id")
+if not dp:
+    sys.exit("no datapack: app/state.json is missing or has no datapack_id. Run `python app/nevertwice.py setup NAME` and a harness run first "
+             "(or set MEKO_DATAPACK_ID)")
 NS = os.environ.get("NEVERTWICE_NS") or state.get("namespace")
 if not NS:
     sys.exit("no learnings namespace in app/state.json: run `python eval/harness.py run --fresh --until-done` first")

@@ -34,7 +34,7 @@ python3 -m http.server -d web 8000
 - **Order matters for the Meko tests:** `tests/integration_meko.py` and `tests/heldout_probe.py` expect a datapack that a harness run has filled (they read `datapack_id` + `namespace` from `app/state.json`) and exit with a message otherwise.
 - **Tokenizer:** prompt-size estimates use tiktoken `cl100k_base`, which downloads ~1.7 MB on first use (cache dir `TIKTOKEN_CACHE_DIR`). Offline, or with `NEVERTWICE_TOKENIZER=approx`, a regex approximation is used and the run records `tokenizer: approx`. Unit tests set `approx`, so they need no network.
 - **Windows:** the run lock uses `fcntl` on Linux/macOS and `msvcrt` on Windows. Paths are OS-independent; use `set`/`$env:` instead of `export`.
-- **Keys:** the Meko key is read only from `MEKO_API_KEY`. `ALLOW_KEYLESS=1` is an explicit opt-in for setups where an outbound gateway injects the `Authorization` header (how this repo's own evidence was recorded); it is never the default.
+- **Keys:** the Meko key is read only from `MEKO_API_KEY` (missing key: clear error; missing `app/state.json`: a message naming the command that creates it). `ALLOW_KEYLESS=1` is an explicit opt-in for setups where an outbound gateway injects the `Authorization` header (how this repo's own evidence was recorded); it is never the default.
 - **Ground truth** lives only in `eval/` (labels, rubric, oracle notes). The pipeline (`app/nevertwice.py`) never reads it; the harness plugs in two simulated oracles (engineer, re-opening customer).
 
 Quota used by one full run on Meko Free (one-time allowances): about 57 searches (32 context_search + ~25 knowledgebase_search), ~55 conversation turns (+~50 conversation creates), ~17 memory adds, 1 datapack. Running two `run` processes at once is blocked by a lock file (it would double-write the datapack).
@@ -47,12 +47,17 @@ python app/server.py --port 8080
 # open http://localhost:8080 → "Live ask" appears (only on localhost/127.0.0.1 or with ?live=1); try:
 #   "our new 300 dpi Zebra prints blank ZPL labels"
 ```
-The browser only talks to `/api/ask`; the key never leaves the server. `/api/ask` is rate-limited (6/min globally by default, `ASK_PER_MINUTE`). Live mode has no oracle: an issue nobody has solved yet is queued for a person and nothing unverified is saved.
+The browser only talks to `/api/ask`; the key never leaves the server. `/api/ask` is rate-limited (6/min globally by default, `ASK_PER_MINUTE`). Live mode needs this local server (or `python app/nevertwice.py ask "..."`) and a Meko key; without `MEKO_API_KEY` the client stops with a clear error.
+
+What live mode writes (it has no simulated engineer and no re-opening customer):
+- a matching learning is reused (a reused unverified learning is flagged `reused_unverified`);
+- otherwise, if a doc passage reranks ≥ 0.50, the **doc-extracted answer is sent and saved as a learning**, tagged `[unverified]` (text) and `verified=false` (metadata). The curator never promotes an unverified learning until `Desk.confirm_learning(memory_id)` is called; a later live ask in the same namespace can still reuse it from memory;
+- only when there is **no trustworthy doc passage** is the ticket queued for a person, and then **nothing is written** to memory.
 
 ## Tests
 
 ```bash
-python -m unittest discover -s tests -v      # 31 unit tests, Meko and LLM provider mocked, no network
+python -m unittest discover -s tests -v      # 43 unit tests, Meko and LLM provider mocked, no network
 python tests/integration_meko.py             # 13 real-Meko checks incl. a live ask through the server; writes evidence/integration-*.jsonl
 python tests/heldout_probe.py                # 6 held-out paraphrases from fresh conversations; writes evidence/heldout-probe-*.json
 ```

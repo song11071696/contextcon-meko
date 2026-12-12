@@ -24,7 +24,10 @@ def datapack_id():
     if os.environ.get("MEKO_DATAPACK_ID"):
         return os.environ["MEKO_DATAPACK_ID"]
     p = os.path.join(HERE, "state.json")
-    return json.load(open(p))["datapack_id"] if os.path.exists(p) else None
+    if not os.path.exists(p):
+        return None
+    with open(p, encoding="utf-8") as f:
+        return json.load(f).get("datapack_id")
 
 
 def namespace():
@@ -32,7 +35,10 @@ def namespace():
     if os.environ.get("NEVERTWICE_NS"):
         return os.environ["NEVERTWICE_NS"]
     p = os.path.join(HERE, "state.json")
-    return json.load(open(p)).get("namespace") if os.path.exists(p) else None
+    if not os.path.exists(p):
+        return None
+    with open(p, encoding="utf-8") as f:
+        return json.load(f).get("namespace")
 
 
 def live_enabled():
@@ -85,7 +91,7 @@ class Handler(SimpleHTTPRequestHandler):
             t = {"id": "LIVE-" + datetime.datetime.now().strftime("%H%M%S"), "channel": channel, "customer": "there", "text": text}
             out = desk.handle(t, "nevertwice:triage-" + channel)
             keep = ("id", "route", "via", "answer", "fix_used", "reuse_score", "reused_from", "reused_learning_ticket", "wall_ms", "meko_ms", "steps", "prompt_tokens",
-                    "human", "meko_match_quality", "kb_chunks")
+                    "human", "meko_match_quality", "kb_chunks", "learning_unverified", "reused_unverified")
             return self._json(200, {**{k: out.get(k) for k in keep}, "events": desk.rec.events})
         except Exception as e:  # do not leak internals
             return self._json(500, {"error": type(e).__name__})

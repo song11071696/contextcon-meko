@@ -11,18 +11,18 @@ Separation (fix round 2):
 
     python eval/harness.py run --fresh --until-done      # or --budget 95 (default) and re-run until the summary prints
 """
-import argparse, datetime, glob, json, os, sys, time
+import argparse, datetime, glob, json, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "app")); sys.path.insert(0, HERE)
 import nevertwice as nt
-from nevertwice import Desk, load_state, save_state, ntok, SYSTEM, KB_ANSWER_MIN
+from nevertwice import Desk, load_state, require_state, save_state, ntok, SYSTEM, KB_ANSWER_MIN
 from grader import grade, issue_of, ORACLE
 from metrics import grade_record, summarize, METRIC_LABELS
 
 RUNS = os.path.join(ROOT, "app", "runs")
 CK = os.path.join(ROOT, "app", "checkpoint.json")
-KB_FULL = "\n\n".join(open(p).read() for p in sorted(glob.glob(os.path.join(ROOT, "app", "data", "kb", "*.md"))))
+KB_FULL = "\n\n".join(open(p, encoding="utf-8").read() for p in sorted(glob.glob(os.path.join(ROOT, "app", "data", "kb", "*.md"))))
 
 
 def oracle_engineer(ticket_id, text=None):
@@ -50,6 +50,19 @@ def baselines(t, out, history_before):
     return {"naive_tokens": ntok(naive_prompt), "rag_tokens": ntok(rag_prompt), "rag_human": undocumented or best < KB_ANSWER_MIN}
 
 
+def code_commit():
+    """Commit the run was produced on, read from git (plus a dirty-tree flag); NEVERTWICE_COMMIT only as a fallback
+    (e.g. a source zip without .git). Fix round 3: run 20261212-133235 predates this and recorded the env variable."""
+    try:
+        sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        dirty = bool(subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, capture_output=True, text=True).stdout.strip())
+    except OSError:
+        sha, dirty = "", None
+    if sha:
+        return {"code_commit": sha, "code_commit_source": "git", "git_dirty": dirty}
+    return {"code_commit": os.environ.get("NEVERTWICE_COMMIT"), "code_commit_source": "env NEVERTWICE_COMMIT", "git_dirty": None}
+
+
 class RunLock:
     """One run per datapack at a time. fcntl on Linux/macOS, msvcrt on Windows."""
     def __init__(self, path):
@@ -70,10 +83,10 @@ class RunLock:
 def cmd_run(budget_s=95.0, fresh=False, ns=None):
     """Resumable: processes tickets until the time budget is spent, checkpointing after each one."""
     lock = RunLock(os.path.join(ROOT, "app", ".run.lock"))
-    s = load_state(); dp = s["datapack_id"]
-    tickets = json.load(open(os.path.join(ROOT, "app", "data", "tickets.json")))
+    s = require_state("datapack_id"); dp = s["datapack_id"]
+    tickets = json.load(open(os.path.join(ROOT, "app", "data", "tickets.json"), encoding="utf-8"))
     if os.path.exists(CK) and not fresh:
-        ck = json.load(open(CK))
+        ck = json.load(open(CK, encoding="utf-8"))
     else:
         rid = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         ck = {"run_id": rid, "ns": ns or f"run-{rid}", "started_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M"),
@@ -87,7 +100,7 @@ def cmd_run(budget_s=95.0, fresh=False, ns=None):
 
     def save():
         ck["memories"], ck["reuse_counts"], ck["events"] = desk.memories, desk.reuse_counts, desk.rec.events
-        json.dump(ck, open(CK, "w"), ensure_ascii=False)
+        json.dump(ck, open(CK, "w", encoding="utf-8"), ensure_ascii=False)
     for t in tickets:
         if t["id"] in done:
             continue
@@ -123,17 +136,17 @@ def cmd_run(budget_s=95.0, fresh=False, ns=None):
     run = {"run_id": ck["run_id"], "namespace": ck["ns"], "datapack_id": dp, "datapack_name": s.get("datapack_name"),
            "thresholds": {"REUSE_MEMORY_MIN": nt.REUSE_MEMORY_MIN, "REUSE_SHARED_MIN": nt.REUSE_SHARED_MIN, "KB_ANSWER_MIN": nt.KB_ANSWER_MIN},
            "handoff_sleeps": list(nt.HANDOFF_SLEEPS), "tokenizer": nt.TOKENIZER,
-           "llm_mode": bool(os.environ.get("LLM_API_KEY")), "code_commit": os.environ.get("NEVERTWICE_COMMIT"),
+           "llm_mode": bool(os.environ.get("LLM_API_KEY")), **code_commit(),
            "summary": summary, "meko_calls": calls, "results": results,
            "curation": ck["curation"], "engineering": ck.get("engineering"), "events": desk.rec.events, "metric_labels": METRIC_LABELS,
            "simulated_humans": {"engineer": "ORACLE: eval/oracle_engineer.json note for the ticket's true issue",
                                 "customer": "ORACLE: re-opens when the reply body fails eval/rubric.json"}}
     os.makedirs(RUNS, exist_ok=True)
     path = os.path.join(RUNS, f"run-{ck['run_id']}.json")
-    json.dump(run, open(path, "w"), indent=1, ensure_ascii=False)
-    json.dump(run, open(os.path.join(RUNS, "latest.json"), "w"), indent=1, ensure_ascii=False)
+    json.dump(run, open(path, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    json.dump(run, open(os.path.join(RUNS, "latest.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     s["namespace"] = ck["ns"]; s["latest_run"] = ck["run_id"]; save_state(s)   # live ask reuses this run's learnings
-    os.rename(CK, CK + ".done")
+    os.replace(CK, CK + ".done")   # os.replace: also works when a previous .done file exists (Windows)
     print(json.dumps(summary["first_vs_repeat"], indent=1)); print("meko calls", sum(calls.values()), calls); print("wrote", path)
     return run
 

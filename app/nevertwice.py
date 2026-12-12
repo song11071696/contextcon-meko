@@ -15,7 +15,7 @@ supplied by whoever runs it (the evaluation harness in eval/harness.py plugs in 
 Usage:
   python app/nevertwice.py setup NAME     # create datapack + upload knowledge base
   python eval/harness.py run --fresh --until-done   # replay the 32 synthetic tickets (harness), write app/runs/<id>.json
-  python app/nevertwice.py ask "question" # one live ticket through the same pipeline (no oracle)
+  python app/nevertwice.py ask "question" # one live ticket through the same pipeline (no oracle; needs MEKO_API_KEY)
 """
 import base64, datetime, hashlib, json, os, re, sys, time, glob
 from meko import Meko, MekoError, upload_kb_file
@@ -55,11 +55,21 @@ def ntok(s):
 
 
 def load_state():
-    return json.load(open(STATE_FILE)) if os.path.exists(STATE_FILE) else {}
+    return json.load(open(STATE_FILE, encoding="utf-8")) if os.path.exists(STATE_FILE) else {}
+
+
+def require_state(*keys):
+    """app/state.json with the given keys, or exit with a message saying which command creates it."""
+    s = load_state()
+    missing = [k for k in keys if not s.get(k)]
+    if missing:
+        sys.exit(f"app/state.json is missing {', '.join(missing)}: run `python app/nevertwice.py setup NAME` "
+                 f"(datapack_id) and then `python eval/harness.py run --fresh --until-done` (namespace) first")
+    return s
 
 
 def save_state(s):
-    json.dump(s, open(STATE_FILE, "w"), indent=2)
+    json.dump(s, open(STATE_FILE, "w", encoding="utf-8"), indent=2)
 
 
 SENSITIVE_KEYS = {"user_id", "user_email", "user_name", "datapack_owner_email_id", "datapack_owner_name", "promoted_by_email",
@@ -192,8 +202,9 @@ def usage_tokens(u):
 
 # Hand-off read: Tier-1's turn is written by Meko in the background (it became readable ~4.5-5.4 s after
 # conversation_add_message in run 20261212-075246). Fix round 2: in extraction mode the solver does its own work
-# first and reads the hand-off afterwards (the wait overlaps with real Meko calls); it then polls with a short
-# back-off instead of fixed 1.5 s sleeps. In LLM mode the hand-off goes into the prompt, so it is read first.
+# first and reads the hand-off afterwards; it then polls with a short back-off instead of fixed 1.5 s sleeps.
+# In extraction mode the hand-off text is only appended to the solver's reasoning trace: it does NOT affect the reply
+# (the reply is extracted before the hand-off is read). In LLM mode the hand-off goes into the prompt, so it is read first.
 HANDOFF_SLEEPS = tuple(float(x) for x in os.environ.get("HANDOFF_SLEEPS", "0.5,1.0,1.5,2.0").split(","))
 
 
@@ -207,6 +218,10 @@ class Desk:
               a SIMULATED ORACLE that knows the synthetic ticket's true issue; live, None (ticket is queued for a person).
     customer  callable(ticket_id, answer) -> True/False/None. Whether the merchant accepts the reply. In the harness a
               SIMULATED ORACLE backed by the grading rubric; live, None (no re-open simulation).
+
+    Live mode (engineer=None): a docs-extracted answer IS saved as a learning, tagged [unverified] (text) and
+    verified=false (metadata); the curator never promotes it until confirm_learning() is called. Only when no trustworthy
+    doc passage exists (best rerank < KB_ANSWER_MIN) is the ticket queued for a person with nothing written to memory.
     """
     TICKET_FIELDS = ("id", "day", "channel", "customer", "text")
 
@@ -285,7 +300,8 @@ class Desk:
         if best_mem and sc(best_mem) >= REUSE_MEMORY_MIN:
             md = best_mem.get("metadata") or {}
             hit = {"via": "memory", "memory_id": best_mem["id"], "text": best_mem["memory"], "fix": md.get("fix_id"),
-                   "score": round(sc(best_mem), 3), "artifact": md.get("artifact_hash"), "author": best_mem.get("agent_id")}
+                   "score": round(sc(best_mem), 3), "artifact": md.get("artifact_hash"), "author": best_mem.get("agent_id"),
+                   "ns": md.get("ns"), "unverified": md.get("verified") is False}
         if not hit:
             # promoted (team-shared) learnings live in the knowledge base with source=memory. With a namespace, older runs'
             # identical learnings compete for the same slots, so the shared search looks a little deeper (limit 8 vs 3).
@@ -327,7 +343,7 @@ class Desk:
             except MekoError as e:
                 extra["artifact_error"] = str(e)[:200]
         src_ticket = re.search(r"\[ticket:([^\]]+)\]", hit["text"])
-        resolution = re.sub(r"\[(fix|artifact|source|ticket|ns):[^\]]*\]\s*", "", hit["text"]).strip()
+        resolution = re.sub(r"\[(fix|artifact|source|ticket|ns):[^\]]*\]\s*|\[unverified\]\s*", "", hit["text"]).strip()
         # never echo another customer's ticket text: keep only the resolution part of the learning
         if "Resolution:" in resolution:
             resolution = resolution.split("Resolution:", 1)[1].strip()
@@ -347,6 +363,9 @@ class Desk:
                       message_id=(msg or {}).get("id") if isinstance(msg, dict) else None)
         if hit["via"] == "memory" and hit.get("memory_id"):
             self.reuse_counts[hit["memory_id"]] = self.reuse_counts.get(hit["memory_id"], 0) + 1
+        ns_tag = re.search(r"\[ns:([^\]]+)\]", hit["text"])
+        extra["reused_ns"] = hit.get("ns") or (ns_tag.group(1) if ns_tag else None)
+        extra["reused_unverified"] = bool(hit.get("unverified") or "[unverified]" in hit["text"])
         return {"route": "reuse", "via": hit["via"], "fix_used": hit["fix"], "reuse_score": hit["score"], "answer": answer,
                 "reused_learning_ticket": src_ticket.group(1) if src_ticket else None, "reused_memory_id": hit.get("memory_id"),
                 "prompt_tokens": ntok(prompt), "llm_calls": 1, "human": False, "reused_from": hit.get("author"),
@@ -380,11 +399,12 @@ class Desk:
         ho = self.read_handoff(cid, triage_agent) if llm_mode else None   # LLM mode: the hand-off goes into the prompt
         docs = [k for k in kb_chunks if k["source"] == "document"]
         best = max(docs, key=lambda k: k.get("rerank") or 0, default=None)
-        usage = None
+        usage, llm_called = None, False
         if best and (best.get("rerank") or 0) >= KB_ANSWER_MIN:
             ctx = "\n---\n".join(k["text"] for k in docs[:3])
             prompt = f"{SYSTEM}\n\nHand-off from Tier-1:\n{(ho or {}).get('note', '')}\n\nContext:\n{ctx}\n\nTicket:\n{t['text']}"
             g = self.gen(SYSTEM, prompt.split("\n\n", 1)[1])
+            llm_called = bool(g)
             _, section = extractive_answer(t["text"], best["text"])
             if g:
                 body, usage = g[0], g[1]
@@ -397,10 +417,10 @@ class Desk:
         else:
             eng = self.engineer(t["id"], t["text"]) if self.engineer else None
             if not eng:
-                # live ticket with no verified fix: hand to a human and save nothing unverified
+                # live ticket, no trustworthy doc passage and no engineer: queue for a human, write nothing to memory
                 self.call(solver, "conversation_add_message", conversation_id=scid, agent_id=solver, input=t["text"],
                           output="Queued for a human engineer; no verified fix yet.",
-                          reasoning=f"Best KB passage too weak ({(best or {}).get('rerank') or 0:.2f}); nothing unverified is saved to memory.",
+                          reasoning=f"Best KB passage too weak ({(best or {}).get('rerank') or 0:.2f}); no trustworthy doc passage, so nothing is written to memory.",
                           plan=["Read hand-off", "Check knowledge base", "Queue for human engineer"], metadata=json.dumps({"route": "human-pending"}))
                 return {"route": "escalate", "via": "human-pending", "fix_used": None,
                         "answer": "Thanks - this one needs a human engineer. We have queued it and will reply with a verified fix.",
@@ -412,19 +432,23 @@ class Desk:
                          f"({(best or {}).get('rerank') or 0:.2f} < {KB_ANSWER_MIN}); the KB does not cover this. Escalated to a human "
                          "engineer once, and the verified fix is saved so no one has to solve it again.")
         ns_tag = f"[ns:{self.ns}] " if self.ns else ""
+        # live mode (no engineer, no customer to re-open): a docs answer is saved but marked unverified and kept out of promotion
+        unverified = source == "kb" and self.engineer is None
+        uv_tag = "[unverified] " if unverified else ""
         report = (f"# Resolution report {t['id']}\n\nTicket: {t['text']}\n\n"
                   f"Source: {source}\nFix id: {fix}\n\n## Resolution\n{answer}\n\n## Reasoning\n{reasoning}\n").encode()
         art = self.call(solver, "artifact_put", filename=f"resolution-{t['id']}.md", content_base64=base64.b64encode(report).decode(),
                         content_type="text/markdown", conversation_id=scid, agent_id=solver)
         ahash = art.get("content_hash") or art.get("hash") or hashlib.sha256(report).hexdigest()
         clean = re.sub(r"^Hi [^,]+, ", "", answer)
-        mtext = (f"{ns_tag}[fix:{fix}] [source:{source}] [ticket:{t['id']}] [artifact:{ahash}] RESOLVED - "
+        mtext = (f"{ns_tag}{uv_tag}[fix:{fix}] [source:{source}] [ticket:{t['id']}] [artifact:{ahash}] RESOLVED - "
                  f"{title}. Symptom: {t['text']} Resolution: {clean}")
         madd = self.call(solver, "memory_add", text=mtext, conversation_id=scid, agent_id=solver,
-                         metadata=json.dumps({"kind": "resolution", "fix_id": fix, "source": source, "ticket": t["id"], "artifact_hash": ahash, "ns": self.ns}))
+                         metadata=json.dumps({"kind": "resolution", "fix_id": fix, "source": source, "ticket": t["id"], "artifact_hash": ahash, "ns": self.ns,
+                                              **({"verified": False} if unverified else {})}))
         mids = [r["id"] for r in (madd.get("results") or []) if r.get("id")]
         for mid in mids:
-            self.memories[mid] = {"fix": fix, "source": source, "ticket": t["id"], "artifact": ahash}
+            self.memories[mid] = {"fix": fix, "source": source, "ticket": t["id"], "artifact": ahash, **({"unverified": True, "text": mtext} if unverified else {})}
         if ho is None:   # extraction mode: hand-off read after the solver's own work, so the write-back wait overlaps it
             ho = self.read_handoff(cid, triage_agent)
             ho["handoff_read"] = "deferred"
@@ -440,13 +464,15 @@ class Desk:
             self.call(solver, "track_token_usage", conversation_id=scid, name="Solver answer (provider-reported usage)",
                       input_tokens=ut[0], output_tokens=ut[1], total_tokens=ut[2], model=os.environ.get("LLM_MODEL", "gpt-4o-mini"),
                       message_id=(msg or {}).get("id") if isinstance(msg, dict) else None)
-        else:    # extraction mode: no model was called; log the ESTIMATED size of the context that would be sent
-            self.call(solver, "track_token_usage", conversation_id=scid, name=f"ESTIMATE: context assembled ({TOKENIZER} count), no model called",
+        else:    # no provider usage: log the ESTIMATED size of the context (extraction mode: no model was called)
+            name = (f"ESTIMATE: context assembled ({TOKENIZER} count); 1 LLM call made but the provider reported no usage" if llm_called
+                    else f"ESTIMATE: context assembled ({TOKENIZER} count), no model called")
+            self.call(solver, "track_token_usage", conversation_id=scid, name=name,
                       input_tokens=tokens, output_tokens=0, model="extractive-no-llm",
                       message_id=(msg or {}).get("id") if isinstance(msg, dict) else None)
         return {"route": "escalate", "via": source, "fix_used": fix, "answer": answer,
                 "prompt_tokens": tokens, "llm_calls": calls, "human": human, "memory_ids": mids, "artifact": ahash,
-                "solver_conversation": scid, **ho}
+                "solver_conversation": scid, **({"learning_unverified": True} if unverified else {}), **ho}
 
     def reopen(self, t, triage_agent, cid, out):
         """The customer says the answer did not work (simulated customer). The human engineer resolves it once;
@@ -493,6 +519,17 @@ class Desk:
                   plan=["Search shared context", "List human-verified fixes", "File doc/bug follow-ups"])
         return {"agent": agent, "query": q, "conversation_id": cid, "fixes_found": fixes, "hits": len(hits)}
 
+    def confirm_learning(self, memory_id, agent="nevertwice:solver"):
+        """A person confirmed a live docs-sourced learning: drop the [unverified] tag so the curator may promote it."""
+        info = self.memories.get(memory_id)
+        if not info or not info.get("unverified"):
+            return False
+        text = info.get("text", "").replace("[unverified] ", "")
+        if text:
+            self.call(agent, "memory_update", memory_id=memory_id, text=text, agent_id=agent)
+        info.pop("unverified", None); info["confirmed"] = True
+        return True
+
     # ------------------------------------------------------------ curator
     def curate(self, label, since=None):
         agent = "nevertwice:curator"
@@ -511,9 +548,11 @@ class Desk:
         status = self.call(agent, "selflearning_status", conversation_id=cid, last="7d")
         report["quality_before"] = status.get("quality")
         report["open_fixes"] = status.get("open_fixes")
-        # promote: human-verified fixes, or any learning reused at least once
+        # promote: human-verified fixes, or any learning reused at least once; never an unverified live docs answer
         promote = [mid for mid, info in self.memories.items()
-                   if not info.get("promoted") and (info["source"] == "human" or self.reuse_counts.get(mid, 0) >= 1)]
+                   if not info.get("promoted") and not info.get("unverified")
+                   and (info["source"] == "human" or self.reuse_counts.get(mid, 0) >= 1)]
+        report["skipped_unverified"] = sum(1 for info in self.memories.values() if info.get("unverified"))
         if promote:
             pr = self.call(agent, "memory_promote", conversation_id=cid, memory_ids=promote, agent_id="nevertwice:solver")
             for mid in pr.get("inserted_ids", []) + pr.get("updated_ids", []):
@@ -521,7 +560,8 @@ class Desk:
                     self.memories[mid]["promoted"] = True
             report["promoted"] = pr
         # self-learning: replay weak searches. NOTE: this is a single-retrieval replay of a logged query; the log is
-        # datapack-wide, so rows from earlier runs on the same datapack can appear (rows older than `since` are skipped).
+        # datapack-wide, so rows from earlier runs on the same datapack can appear (rows older than `since` are skipped;
+        # fix round 3: fail-closed, a row whose timestamp cannot be parsed is skipped too).
         log = self.call(agent, "selflearning_query_log", conversation_id=cid, band="low", last="7d")
         rows = log.get("rows") or log.get("results") or log.get("searches") or []
         report["low_searches"] = len(rows)
@@ -533,7 +573,7 @@ class Desk:
                 except ValueError:
                     return None
                 return d.astimezone(datetime.timezone.utc).replace(tzinfo=None) if d.tzinfo else d
-            fresh = [r for r in rows if when(r) is None or when(r) >= since]
+            fresh = [r for r in rows if when(r) is not None and when(r) >= since]
             report["low_searches_this_run"] = len(fresh)
             rows = fresh
         verified = []
@@ -553,7 +593,7 @@ class Desk:
                   plan=["List learnings with authors", "Read self-learning quality", "Promote verified learnings", "Replay weak searches"])
         status2 = self.call(agent, "selflearning_status", conversation_id=cid, last="7d")
         report["quality_after"] = status2.get("quality")
-        report["promoted_detail"] = [{"memory_id": mid, **{k: v for k, v in self.memories[mid].items() if k != "artifact"}} for mid in promote]
+        report["promoted_detail"] = [{"memory_id": mid, **{k: v for k, v in self.memories[mid].items() if k not in ("artifact", "text")}} for mid in promote]
         return scrub(report, self.rec.secrets)
 
 
@@ -577,9 +617,13 @@ def cmd_setup(name):
 
 
 def cmd_ask(text, channel="chat"):
-    """One live ticket. No oracle: an issue nobody has solved yet is queued for a person and nothing unverified is saved.
+    """One live ticket (needs MEKO_API_KEY and a datapack from setup). No oracle and no re-opening customer:
+    - a learning that matches is reused;
+    - otherwise, if a doc passage reranks >= KB_ANSWER_MIN, the docs-extracted answer is sent AND saved as a learning
+      tagged [unverified] / verified=false (not promoted by the curator until confirmed);
+    - only when no trustworthy doc passage exists is the ticket queued for a person, and then nothing is written to memory.
     Reuses learnings of the namespace in app/state.json (the latest harness run), or any namespace if none is set."""
-    s = load_state(); desk = Desk(s["datapack_id"], ns=os.environ.get("NEVERTWICE_NS", s.get("namespace")))
+    s = require_state("datapack_id"); desk = Desk(s["datapack_id"], ns=os.environ.get("NEVERTWICE_NS", s.get("namespace")))
     t = {"id": "LIVE-" + datetime.datetime.now().strftime("%H%M%S"), "channel": channel, "customer": "there", "text": text}
     agent = "nevertwice:triage-" + channel
     out = desk.handle(t, agent)

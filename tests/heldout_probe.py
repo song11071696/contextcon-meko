@@ -1,6 +1,7 @@
 """Held-out paraphrase probe (audit H4): does shared memory get reused from a FRESH conversation for wording that is
 not in the 32 tickets? Runs each probe through the live pipeline (no oracle: an unknown issue is queued, nothing saved),
-records which item Meko ranked on top, and grades the reply body with the independent rubric (eval side).
+records which item Meko ranked on top, and grades the reply body with the keyword rubric (eval side).
+Note: the probes are paraphrases of issues the run already learned; it says nothing about unseen issues.
 
     MEKO_API_KEY=... python tests/heldout_probe.py      # after a harness run; namespace from app/state.json
 Spends roughly 5-6 Meko calls per probe (6 probes).
@@ -37,12 +38,19 @@ def top(events, tool):
             sc = re.findall(r'"rerank_score": ([0-9.]+)', txt)[:3]
             ns = re.findall(r"\[ns:([^\]]+)\]", txt)[:3]
             return {"sources": src, "rerank": sc, "ns_tags_seen": ns}
-        return {"match_quality": (r or {}).get("match_quality") if r else re.findall(r'"match_quality": "(\w+)"', txt)[:1]}
+        mq = (r or {}).get("match_quality") if r else None
+        if mq is None:   # truncated result: match_quality may be a string or an object with a "band" field
+            mq = (re.findall(r'"match_quality": "(\w+)"', txt) or re.findall(r'"match_quality": \{[^}]*?"band": "(\w+)"', txt) or [None])[0]
+        return {"match_quality": mq}
     return None
 
 
 def main():
+    if not os.environ.get("MEKO_API_KEY") and os.environ.get("ALLOW_KEYLESS") != "1":
+        sys.exit("set MEKO_API_KEY (or ALLOW_KEYLESS=1 if a gateway injects the key on the wire)")
     s = load_state(); ns = os.environ.get("NEVERTWICE_NS") or s.get("namespace")
+    if not s.get("datapack_id"):
+        sys.exit("app/state.json is missing or has no datapack_id: run `python app/nevertwice.py setup NAME` first")
     if not ns:
         sys.exit("run eval/harness.py first (no namespace in app/state.json)")
     tickets = " ".join(t["text"] for t in json.load(open(os.path.join(ROOT, "app", "data", "tickets.json"))))
@@ -55,9 +63,10 @@ def main():
         evs = desk.rec.events
         row = {"probe": f"PROBE-{i+1}", "issue": issue, "text": text, "route": out["route"], "via": out["via"],
                "reuse_score": out.get("reuse_score"), "reused_learning_ticket": out.get("reused_learning_ticket"),
-               "reused_memory_id": out.get("reused_memory_id"), "foreign_ns_candidates": out.get("foreign_ns_candidates"),
+               "reused_memory_id": out.get("reused_memory_id"), "reused_ns": out.get("reused_ns"), "foreign_ns_candidates": out.get("foreign_ns_candidates"),
                "reply_correct_by_rubric": grade(issue, out["answer"]), "facts": facts_found(issue, out["answer"]),
                "wall_ms": out["wall_ms"], "meko_ms": out["meko_ms"], "meko_calls": out["meko_calls"],
+               "match_quality": out.get("meko_match_quality"),   # from the pipeline record (the logged event text is truncated)
                "context_search": top(evs, "context_search"), "knowledgebase_search": top(evs, "knowledgebase_search"),
                "conversation_id": out["conversation_id"], "answer": out["answer"]}
         rows.append(row)
@@ -65,10 +74,11 @@ def main():
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     path = os.path.join(ROOT, "evidence", f"heldout-probe-{stamp}.json")
     summary = {"probes": len(rows), "reused": sum(r["route"] == "reuse" for r in rows),
-               "reused_from_this_namespace": sum(1 for r in rows if r["route"] == "reuse"),
+               # independent of the pipeline's own filter: the reused learning's [ns:...] tag must equal this namespace
+               "reused_from_this_namespace": sum(1 for r in rows if r["route"] == "reuse" and r.get("reused_ns") == ns),
                "reply_correct_by_rubric": sum(1 for r in rows if r["reply_correct_by_rubric"]),
                "meko_calls": sum(r["meko_calls"] for r in rows), "namespace": ns, "code_commit": commit}
-    json.dump({"summary": summary, "rows": rows}, open(path, "w"), indent=1, ensure_ascii=False)
+    json.dump({"summary": summary, "rows": rows}, open(path, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     print(json.dumps(summary)); print("wrote", os.path.relpath(path, ROOT))
 
 

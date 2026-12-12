@@ -1,7 +1,7 @@
 """Minimal Meko MCP client (JSON-RPC over streamable HTTP).
 
-The API key is read from MEKO_API_KEY (server side only). If it is not set,
-no Authorization header is sent (useful when an outbound gateway injects it).
+The API key is read from MEKO_API_KEY (server side only). If it is not set, calls fail with a clear MekoError
+unless ALLOW_KEYLESS=1 is set (explicit opt-in for setups where an outbound gateway injects the Authorization header).
 """
 import json, os, time, itertools, requests
 
@@ -24,6 +24,9 @@ class Meko:
         h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
         if self.api_key:
             h["Authorization"] = f"Bearer {self.api_key}"
+        elif os.environ.get("ALLOW_KEYLESS") != "1":
+            raise MekoError("MEKO_API_KEY is not set (Meko Cloud > Settings > API Keys). Set it in the server environment, "
+                            "or ALLOW_KEYLESS=1 only if an outbound gateway injects the Authorization header.")
         r = requests.post(self.url, headers=h, data=json.dumps(body), timeout=120)
         r.raise_for_status()
         txt = r.text

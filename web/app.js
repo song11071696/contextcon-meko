@@ -18,15 +18,25 @@
   const byId = Object.fromEntries(RUN.results.map((r) => [r.id, r]));
   $("#lead-reuse").textContent = `${R.reused} of ${R.tickets} repeats reused a learning in the recorded run; ${R.tier2_escalations} still went to Tier-2`;
   const row = (label, f, r, ch = "") => `<tr><td>${label}</td><td>${f}</td><td>${r}</td><td class="good">${ch}</td></tr>`;
+  // provenance of first replies (MEASURED from the run record): oracle text passes by construction; only automated replies test the pipeline
+  const PV = S.provenance || null;
+  const pc = (c, k) => { const x = ((PV || {}).first_reply || {})[c]; const g = x ? x[k] : null; return g && g.n ? `${g.correct} / ${g.n}` : "&ndash;"; };
+  const provRows = PV ? [
+    row("&nbsp;&nbsp;reply is the simulated engineer's (oracle) note, verbatim &mdash; <i>by construction</i>", pc("oracle_note", "first"), pc("oracle_note", "repeat")),
+    row("&nbsp;&nbsp;reuse of an oracle-written or oracle-corrected learning &mdash; <i>by construction</i>", pc("reuse_oracle_learning", "first"), pc("reuse_oracle_learning", "repeat")),
+    row("&nbsp;&nbsp;automated doc extraction", pc("docs_extraction", "first"), pc("docs_extraction", "repeat")),
+    row("&nbsp;&nbsp;reuse of a doc-sourced learning", pc("reuse_docs_learning", "first"), pc("reuse_docs_learning", "repeat")),
+    `<tr><td colspan="4" class="note"><b>Replies the oracle did not write: ${PV.first_contact.not_oracle_text.correct} / ${PV.first_contact.not_oracle_text.n} correct at first contact</b>; replies that are oracle text: ${PV.first_contact.oracle_text.correct} / ${PV.first_contact.oracle_text.n} (by construction).</td></tr>`].join("") : "";
   const reNote = RE.map((x) => { const r = byId[x.id] || {}; const fo = (r.foreign_ns_candidates || []).length;
     return `${esc(x.id)} (${esc(title(x.fix))}, first seen ${esc(x.first_seen)}): ` + (x.via === "kb" ? `answered from docs (rerank ${x.best_doc_rerank}), no human` :
       `simulated engineer; best document passage ${x.best_doc_rerank ? x.best_doc_rerank.toFixed(2) + " (< 0.50 gate)" : "none returned"}`) + (fo ? `; ${fo} older-run learning(s) refused by the namespace filter` : ""); }).join("; ");
   $("#fvr").innerHTML = `<tr><th></th><th>First occurrence</th><th>Repeat</th><th>Change</th></tr>
    <tr><td colspan="4" class="sect">MEASURED in this run</td></tr>
    ${row("Tickets", F.tickets, R.tickets)}
-   ${row("<b>End-to-end wall time</b> per ticket, incl. hand-off polling (excl. human time; no LLM latency, extraction mode)", sec(F.avg_wall_ms), sec(R.avg_wall_ms), "-" + pct(R.avg_wall_ms, F.avg_wall_ms))}
+   ${row("<b>Wall time minus hand-off polling sleeps</b> per ticket (primary latency metric; still includes the poll calls; excl. human time; no LLM latency)", sec(F.avg_wall_excl_sleep_ms), sec(R.avg_wall_excl_sleep_ms), "-" + pct(R.avg_wall_excl_sleep_ms, F.avg_wall_excl_sleep_ms))}
+   ${row("End-to-end wall time per ticket, incl. hand-off polling sleeps", sec(F.avg_wall_ms), sec(R.avg_wall_ms), "-" + pct(R.avg_wall_ms, F.avg_wall_ms))}
    ${row("&nbsp;&nbsp;time inside Meko API calls", sec(F.avg_meko_ms), sec(R.avg_meko_ms), "-" + pct(R.avg_meko_ms, F.avg_meko_ms))}
-   ${row("&nbsp;&nbsp;hand-off polling sleeps (solver waits for Tier-1's turn to be written)", sec(F.avg_handoff_sleep_ms), sec(R.avg_handoff_sleep_ms))}
+   ${row("&nbsp;&nbsp;hand-off polling sleeps (solver waits for Tier-1's turn to be written; in extraction mode that text only goes into the reasoning trace and does not affect the reply)", sec(F.avg_handoff_sleep_ms), sec(R.avg_handoff_sleep_ms))}
    ${row("Avg Meko calls per ticket (incl. hand-off polls)", F.avg_meko_calls, R.avg_meko_calls, "-" + pct(R.avg_meko_calls, F.avg_meko_calls))}
    ${row("&nbsp;&nbsp;extra hand-off polls beyond one read", F.avg_extra_polls, R.avg_extra_polls)}
    ${row("<b>Avg steps</b> (Meko calls + human hand-offs)", F.avg_steps, R.avg_steps, "-" + pct(R.avg_steps, F.avg_steps))}
@@ -36,9 +46,10 @@
    ${row("<b>Reuse hits</b> (answered from a learning)", F.reused, `${R.reused} / ${R.tickets}`)}
    ${row("&nbsp;&nbsp;reused learning came from a ticket with the same true issue", F.reuse_issue_match, `${R.reuse_issue_match} / ${R.reused}`)}
    ${row("Real LLM calls", F.real_llm_calls ?? 0, R.real_llm_calls ?? 0)}
-   <tr><td colspan="4" class="sect">GRADED: reply body vs independent rubric (simulated customer re-opens a failing reply)</td></tr>
-   ${row("Correct at first contact", `${F.first_contact_correct} / ${F.tickets}`, `${R.first_contact_correct} / ${R.tickets}`)}
-   ${row("Correct after a simulated re-open", `${F.correct} / ${F.tickets}`, `${R.correct} / ${R.tickets}`)}
+   <tr><td colspan="4" class="sect">GRADED: reply body vs a keyword rubric (not a semantic grader; simulated customer re-opens a failing reply)</td></tr>
+   ${row("Correct at first contact (all replies)", `${F.first_contact_correct} / ${F.tickets}`, `${R.first_contact_correct} / ${R.tickets}`)}
+   ${provRows}
+   ${row("Correct after a simulated re-open: <i>by construction</i> (the re-opening customer is the rubric and the fix is the oracle's note)", `${F.correct} / ${F.tickets}`, `${R.correct} / ${R.tickets}`)}
    <tr><td colspan="4" class="sect">MODELLED / ESTIMATED (not executed: no model was called)</td></tr>
    ${row("LLM calls the pipeline would make in LLM mode", F.llm_calls, R.llm_calls)}
    ${row("Est. prompt tokens per ticket (tokenizer count of the prompt it would send)", F.avg_prompt_tokens, R.avg_prompt_tokens, "-" + pct(R.avg_prompt_tokens, F.avg_prompt_tokens))}

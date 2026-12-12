@@ -8,25 +8,26 @@ A support desk is three agents and a curator on **one Meko datapack**:
 |---|---|
 | `nevertwice:triage-email` | Tier-1 bot for the email queue (day 1) |
 | `nevertwice:triage-chat` | Tier-1 bot for live chat (day 2). A *different* agent with no local state; it only knows what the datapack knows |
-| `nevertwice:solver` | Tier-2: reads Tier-1's hand-off, answers from the knowledge base, or brings in a human engineer **once**. Saves every resolution as memory + a full write-up as an artifact |
+| `nevertwice:solver` | Tier-2: answers from the knowledge base or brings in a human engineer **once**, and reads Tier-1's hand-off (in extraction mode only into its reasoning trace). Saves every resolution as memory + a full write-up as an artifact |
 | `nevertwice:curator` | Reviews learnings, promotes verified ones to **shared team knowledge**, and runs Meko's self-learning loop (status → query log → verify) |
 | `claude_code:parcelly-api` | An engineer's coding agent that reads what support learned (cross-team shared memory) |
 
 The first time an issue arrives it costs a full investigation. Repeats, from any agent or channel, are answered from what the datapack learned: in the recorded run **15 of 19 repeats were answered by reusing a learning, 4 still went to Tier-2** (reasons below).
 
-> **All data is synthetic.** "Parcelly" (a shipping-label API), its docs, customers and the 32 tickets in `app/data/` were written for this demo. **Ground truth is isolated in `eval/`** and never reaches the pipeline (tickets carry no labels; `Desk.handle` whitelists `id/day/channel/customer/text`). Two **simulated humans** are plugged in by the evaluation harness and are **oracles** that know the synthetic truth: the human engineer (`eval/oracle_engineer.json`) and the customer who re-opens a reply that fails the grading rubric. Replies are graded on their **content** against an independent rubric (`eval/rubric.json`, required key facts per issue), never on the fix label.
+> **All data is synthetic.** "Parcelly" (a shipping-label API), its docs, customers and the 32 tickets in `app/data/` were written for this demo. **Ground truth is isolated in `eval/`** and never reaches the pipeline (tickets carry no labels; `Desk.handle` whitelists `id/day/channel/customer/text`). Two **simulated humans** are plugged in by the evaluation harness and are **oracles** that know the synthetic truth: the human engineer (`eval/oracle_engineer.json`) and the customer who re-opens a reply that fails the grading rubric. Replies are graded on their **content** against a **keyword rubric** (`eval/rubric.json`, required key facts per issue, with a negation guard), never on the fix label. It is not a semantic grader: it suits extraction mode, where reply text is copied verbatim.
 
 ## Results (real recorded run, 32 synthetic tickets, 309 real Meko calls)
 
-Run `20261212-133235` (`app/runs/run-20261212-133235.json`, replay in `web/`), recorded by `eval/harness.py` on code commit `acdbbd4744712c9fbf754e69b378ab24d592f549`. Learnings namespace `run-20261212-133235` (see *Shared datapack* below).
+Run `20261212-133235` (`app/runs/run-20261212-133235.json`, replay in `web/`), recorded by `eval/harness.py` on code commit `acdbbd4744712c9fbf754e69b378ab24d592f549`. Learnings namespace `run-20261212-133235` (see *Shared datapack* below). Fix round 3 made **no new run**: every number below is recomputed or relabelled from this frozen run (replies re-graded with the updated keyword rubric: no grade changed).
 
 > **Real LLM calls in this run: 0 (extraction mode).** Answers were extracted from Meko search results; no model was called. Every number is **MEASURED** (observed), **GRADED** (reply body vs rubric) or **MODELLED** (computed, not executed).
 
 | MEASURED | First occurrence (13) | Repeat (19) | Change |
 |---|---|---|---|
-| **End-to-end wall time** per ticket incl. hand-off polling (excl. human time; no LLM latency) | 12.2 s | **5.1 s** | −58% |
-| &nbsp;&nbsp;time inside Meko API calls | 9.3 s | 4.5 s | −52% |
-| &nbsp;&nbsp;hand-off polling sleeps | 2.9 s | 0.6 s | |
+| **Wall time minus hand-off polling sleeps** per ticket (primary latency metric; excl. human time; no LLM latency) | 9.28 s | **4.48 s** | **−52%** |
+| End-to-end wall time incl. hand-off polling sleeps | 12.17 s | 5.11 s | −58% |
+| &nbsp;&nbsp;time inside Meko API calls | 9.26 s | 4.46 s | −52% |
+| &nbsp;&nbsp;hand-off polling sleeps (separable wait; see below) | 2.88 s | 0.63 s | |
 | Avg Meko calls per ticket (incl. polls; extra polls 2.9 / 0.6) | 13.2 | 6.1 | −54% |
 | **Avg steps** (= Meko calls + human hand-offs) | 13.7 | **6.3** | −54% |
 | &nbsp;&nbsp;counting the hand-off poll as one step | 10.8 | 5.6 | −48% |
@@ -36,17 +37,20 @@ Run `20261212-133235` (`app/runs/run-20261212-133235.json`, replay in `web/`), r
 | &nbsp;&nbsp;reused learning came from a ticket with the same true issue | – | 15/15 | |
 | Real LLM calls | 0 | 0 | |
 
-| GRADED (reply body vs `eval/rubric.json`) | First occurrence | Repeat |
+| GRADED at first contact (reply body vs keyword rubric `eval/rubric.json`) | Replies | Correct |
 |---|---|---|
-| Correct **at first contact** | 11/13 | 19/19 |
-| Correct **after a simulated re-open** | 13/13 | 19/19 |
+| **Replies the simulated engineer (oracle) did not write** (automated doc extraction 8/10 + reuse of doc-sourced learnings 5/5) | 15 | **13/15** |
+| Replies that are the oracle's note verbatim (7 sent to the engineer + 10 reuses of oracle-written or oracle-corrected learnings) | 17 | 17/17, *by construction* |
+| All first replies (first occurrence 11/13, repeat 19/19) | 32 | 30/32 |
+
+Every oracle note passes its own rubric, so replies that are oracle text are correct **by construction**; only the 15 automated replies test the pipeline. The "after a simulated re-open" figures (13/13, 19/19) are also by construction: the re-opening customer is the rubric itself and the fix it triggers is the oracle's note. They are reported in `evidence/METRICS.md` (with the per-ticket provenance) and are not used as a result.
 
 | MODELLED (not executed) | First occurrence | Repeat |
 |---|---|---|
 | LLM calls the pipeline would make in LLM mode | 9 | 16 |
 | Est. prompt tokens per ticket (cl100k count of the prompt it would send) | 156.5 | 127.6 (−18%) |
 
-**Latency, honestly.** The end-to-end number includes the solver waiting for Meko to make Tier-1's hand-off turn readable (an asynchronous write, readable ~3-5 s after it is sent). This round the solver does its own work first and then polls `conversation_get` with a 0.5/1/1.5/2 s back-off (the original code polled up to 4 times with fixed 1.5 s sleeps). The Meko-only drop (−52%) is reported separately and is **not** an end-to-end measurement.
+**Latency, honestly.** The primary comparison is **wall time minus the hand-off polling sleeps: 9.28 s → 4.48 s (−52%)**. That is end-to-end wall time minus the separable `time.sleep` the solver spends polling `conversation_get` for Tier-1's hand-off turn (an asynchronous Meko write, readable ~3-5 s after it is sent; the poll calls themselves stay in). We lead with it because in extraction mode that wait buys nothing: the solver extracts its reply first and only then reads the hand-off, which is **appended to its reasoning trace only and does not affect extraction-mode replies**. Total end-to-end wall clock (12.17 s → 5.11 s, −58%) and time inside Meko API calls (9.26 s → 4.46 s, −52%) are shown next to it. The original code polled up to 4 times with fixed 1.5 s sleeps; this code uses a 0.5/1/1.5/2 s back-off.
 
 **The 4 repeats that went to Tier-2:** T-110 (webhook signature, first seen T-101) was answered from the docs (rerank 0.997), no human; T-113 (429 rate limit, first T-107), T-205 (dimensional weight, first T-103) and T-215 (IOSS, first T-203) went to the simulated engineer: this run's earlier learning was not yet promoted and not returned above the 0.60 memory threshold, and no document passage reached the 0.50 docs gate (T-205: 0.40; T-113, T-215: none returned).
 
@@ -61,10 +65,10 @@ Modelled comparison with two baselines on the same 32 tickets. **The baselines w
 | Human hand-offs (NeverTwice MEASURED incl. 2 re-opens; baselines by rule) | **9** | 16 | 4* |
 
 - Estimated prompts **97% smaller** than the modelled naive full-context agent; **7 fewer human hand-offs** than modelled stateless RAG (rule: hand off when the issue is undocumented or the best doc passage reranks below 0.50; its token estimate is smaller only because 16 of its tickets go to a person). *Naive's human count assumes a model that never misreads ~4K-token prompts.
-- 30/32 replies correct at first contact (rubric). The two wrong ones were answered from the docs (T-101 gave the fix without the root cause; T-106 got the US-only webhook IP list). The simulated customer re-opened both, the simulated engineer resolved them once, and the learnings were **corrected in place with `memory_update`**; every later ticket on those issues was right.
+- 13 of the 15 replies the oracle did not write were correct at first contact (keyword rubric). The two wrong ones were answered from the docs (T-101 gave the fix without the root cause; T-106 got the US-only webhook IP list). The simulated customer re-opened both, the simulated engineer resolved them once, and the learnings were **corrected in place with `memory_update`**; every later ticket on those issues was right.
 - **Self-learning, honestly.** `selflearning_verify` is a *single-retrieval replay* of one logged query. In the original run the "low 0.33 → high 0.87" (tracking CSV) and "0.31 → 0.81" (IOSS) replays were topped by the ticket's **own stored conversation**, not by the promoted learning, and Meko's overall quality score did not change within a curation pass (25%→25%, 39%→39%). It is not used as proof of learning.
-- **Independent reuse check:** `tests/heldout_probe.py` sent 6 new paraphrases (wording not in the 32 tickets) from **fresh conversations** through the live pipeline: 3/6 were answered by reusing this run's **promoted shared learnings** (from T-114, T-102, T-105; rerank 0.81-0.96), all 3 correct by the rubric; 1 was answered from docs; 2 (IOSS, EU webhook IPs) were not reused and were queued for a person. See `evidence/METRICS.md`.
-- **Tokens:** no model was called, so there are no billed tokens. Prompt tokens are estimates (tiktoken `cl100k_base` count of the exact context each approach would send), logged to Meko's `track_token_usage` as `ESTIMATE`. In LLM mode (`LLM_API_KEY`), every `llm()` caller keeps the provider's `usage` and passes the real prompt/completion/total tokens to `track_token_usage`; this is covered by unit tests with a **mock provider only** — no real LLM run was made.
+- **Held-out reuse check (limited):** `tests/heldout_probe.py` sent 6 new paraphrases (wording not in the 32 tickets, but **of issues the run had already learned**) from **fresh conversations** through the live pipeline: **3/6 reused** this run's promoted shared learnings (from T-114, T-102, T-105; rerank 0.81-0.96), **4/6 reply bodies pass the rubric** (the 3 reuses, whose learnings are oracle-written so the text is the oracle note, plus 1 docs answer), and **2/6** (IOSS, EU webhook IPs) were **queued for a human**. It says nothing about unseen issues. See `evidence/METRICS.md`.
+- **Tokens:** no model was called, so there are no billed tokens. Prompt tokens are estimates (tiktoken `cl100k_base` count of the exact context each approach would send), logged to Meko's `track_token_usage` as `ESTIMATE` once per Tier-2 escalation (reuse replies log nothing in extraction mode, and the human-routed escalations log 0 because no prompt would be sent). In LLM mode (`LLM_API_KEY`), every `llm()` caller keeps the provider's `usage` and passes the real prompt/completion/total tokens to `track_token_usage`; this is covered by unit tests with a **mock provider only** — no real LLM run was made.
 
 **Shared datapack, namespace and contamination.** Meko Free allows 10 datapacks and all 10 are used, so this run shares datapack `nevertwice-parcelly-final` with the original run (same ticket texts, its memories and promoted learnings). A clean first-time run on an empty datapack was **not possible**. Every learning of this run is tagged `[ns:run-20261212-133235]` (text + metadata) and only same-namespace learnings are reused; 19 of 32 tickets got at least one older-run learning above a reuse threshold that the filter refused (22 in total). Older learnings still take search-result slots and the datapack-wide self-learning log, so ranks and quality scores are not those of an empty datapack. The curator's replay step also picked up two log rows from the original run because its date filter did not parse Meko's ISO timestamps at `acdbbd4` (fixed in the next commit; it only affects which rows are replayed).
 
@@ -75,7 +79,7 @@ Method details: `evidence/METRICS.md`. Human time is not inside wall time; human
 `web/` → **Judge trace** (also `evidence/JUDGE_TRACE.md`): the undocumented "blank labels on 300 dpi Zebra printers" issue.
 
 1. `T-102` email → `triage-email`: `context_search` + `knowledgebase_search` find nothing reusable in this run's namespace → hand-off written with `conversation_add_message` (reasoning + plan).
-2. `solver`: KB too weak → simulated engineer (oracle) once → `artifact_put` write-up, `memory_add` learning (with artifact hash + namespace), then `conversation_get` reads Tier-1's hand-off (4 polls, 3.0 s of sleeps), decision trace + `track_token_usage` (estimate).
+2. `solver`: KB too weak → simulated engineer (oracle) once → `artifact_put` write-up, `memory_add` learning (with artifact hash + namespace), then `conversation_get` reads Tier-1's hand-off (4 polls, 3.0 s of sleeps; appended to the reasoning trace only, the reply was already written), decision trace + `track_token_usage` (estimate).
 3. `curator` (end of day 1): `memory_get_all`, `selflearning_status`, **`memory_promote`** (private → shared), `selflearning_query_log`, `selflearning_verify`.
 4. `T-201` chat → **`triage-chat`** (another agent): `knowledgebase_search` returns the promoted learning (rerank 0.997, written by `nevertwice:solver` from T-102), `artifact_get` fetches the write-up, reply in 3.7 s end-to-end / 5 steps (5 Meko calls) vs 11.1 s / 14 steps (13 Meko calls incl. 3 extra polls + 1 human hand-off) the first time — no Tier-2, no human. The reply passes the rubric.
 
@@ -90,7 +94,7 @@ Every call shows its sequence number, UTC timestamp, agent, latency and Meko ids
 | `context_search` | every ticket | one call across conversations, memory and KB; `match_quality` + prompt logged to the self-learning log |
 | Memory (`memory_add`, `memory_update`, `memory_get_all`, `memory_search`, `memory_delete_by_id`) | solver, curator, tests | resolutions with metadata (`fix_id`, source, artifact hash); wrong learnings corrected in place |
 | **Shared memory: `memory_promote`** | curator | human-verified or already-reused learnings move from agent memory into team knowledge every member and client can read |
-| Conversations (`conversation_create/add_message/get`) | all agents | per-ticket threads; **hand-off**: the solver reads Tier-1's reasoning |
+| Conversations (`conversation_create/add_message/get`) | all agents | per-ticket threads; **hand-off**: Tier-1 writes its reasoning, the solver reads it with `conversation_get` (LLM mode: into the prompt; extraction mode: appended to the solver's reasoning trace only, no effect on the reply) |
 | Decision traces (`reasoning`, `plan`, `metadata`, `track_token_usage`) | every turn | why each route was taken and what it cost |
 | Artifacts (`artifact_put/get`) | solver → any triage agent | full resolution write-up handed over whole instead of pasted into prompts |
 | Self-learning (`selflearning_status/query_log/verify`) | curator | find weak searches, add context, replay to prove the fix |
@@ -114,7 +118,7 @@ python scripts/write_evidence.py    # evidence/METRICS.md + JUDGE_TRACE.md
 # 3) live ask: static UI + POST /api/ask, key stays on the server
 python app/server.py --port 8080
 # tests
-python -m unittest discover -s tests -v       # Meko mocked, no network (tokenizer falls back offline)
+python -m unittest discover -s tests -v       # 43 unit tests; Meko mocked, no network (tokenizer falls back offline)
 python tests/integration_meko.py              # real Meko; run AFTER a harness run on the same datapack
 python tests/heldout_probe.py                 # real Meko; held-out paraphrases from fresh conversations
 ```
@@ -143,7 +147,7 @@ Code: `app/meko.py` (MCP JSON-RPC client), `app/nevertwice.py` (the pipeline: ag
 
 ## Security
 
-- The Meko key is read only from the server environment (`MEKO_API_KEY`). The static UI never sees it; the live path goes through `app/server.py`.
+- The Meko key is read only from the server environment (`MEKO_API_KEY`). The static UI never sees it; the live path goes through `app/server.py`. Without a key (and without the explicit `ALLOW_KEYLESS=1` opt-in) the Meko client stops with a clear error instead of an HTTP 401.
 - Every recorded Meko response is scrubbed before it is logged: account/user ids, e-mails, owner names, connection strings and anything token-like are removed (`scrub()` + unit tests). The repo is grep-scanned before each commit (`scripts/secret_scan.sh`).
 - The server caps input size, rate-limits `/api/ask` (global, not per client), never logs request bodies, and never echoes another customer's ticket text in a reused answer. `ALLOW_KEYLESS=1` (gateway injects the key) is an explicit opt-in, never a default.
 
@@ -156,7 +160,9 @@ Code: `app/meko.py` (MCP JSON-RPC client), `app/nevertwice.py` (the pipeline: ag
 
 - Synthetic data, 32 tickets, one recorded run per code version (no variance estimate); 0 real LLM calls (extraction mode). LLM-call counts and prompt tokens are modelled; the baselines were not executed. LLM mode is implemented and unit-tested with a mock provider only.
 - The human engineer and the re-opening customer are **simulated oracles** that know the synthetic ground truth; human time is not in the wall-time numbers.
-- The grading rubric was written by the same author after the original run (from the product facts, before this run); it is independent of the pipeline code, not of the author.
+- The grading rubric is a **keyword rubric** (regex alternatives per required fact, plus a negation guard for simple forms such as "not a 203 dpi problem" or "label_dpi has no effect"). It is a fair check in extraction mode, where text is copied verbatim; it is not a semantic grader and is not a measure of model-written replies. It was written by the same author after the original run (from the product facts, before this run); it is independent of the pipeline code, not of the author.
+- 17 of 32 first replies are the simulated engineer's note (directly or via a reused learning) and pass by construction; the pipeline-only figure is 13/15.
+- **Live mode** (`app/server.py`, `nevertwice.py ask`; needs the local server and a Meko key) has no engineer and no re-opening customer. It **saves doc-extracted answers as learnings**, tagged `[unverified]` / `verified=false`; the curator does not promote them until `Desk.confirm_learning()` is called, but a later live ask in the same namespace can still reuse one from memory (the reply is flagged `reused_unverified`). Only when no trustworthy doc passage exists (best rerank < 0.50) is the ticket queued for a person, and then nothing is written. The recorded harness run is unaffected (it always had a simulated engineer).
 - Shared datapack: this run sits next to the original run's learnings (namespace-filtered, see above); a fresh datapack was not available on the free tier.
 - Thresholds (`REUSE_MEMORY_MIN=0.60`, `REUSE_SHARED_MIN=0.80`, `KB_ANSWER_MIN=0.50`) were tuned on development runs of the same tickets; no held-out ticket set beyond the 6 probes.
 - Promoted learnings are found by `knowledgebase_search` keyword+rerank, not by `context_search`'s KB bucket, so triage does a second search when memory misses.

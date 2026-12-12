@@ -85,6 +85,63 @@ def repeat_escalations(results):
     return out
 
 
+PROVENANCE_CLASSES = {
+    "oracle_note": "first reply IS the simulated engineer's (oracle) note, verbatim (ticket went to the engineer)",
+    "reuse_oracle_learning": "first reply reuses a learning whose text is the oracle note (written by the engineer, or a docs learning the engineer corrected after a re-open)",
+    "docs_extraction": "first reply extracted automatically from a knowledge-base passage",
+    "reuse_docs_learning": "first reply reuses a learning that was extracted from the docs (never touched by the oracle)",
+    "queued": "no answer: queued for a person (live mode only)",
+}
+
+
+def provenance(results):
+    """MEASURED provenance of every first reply and every final reply (no new calls; from the run record).
+    Replies whose text is the oracle's note pass the rubric BY CONSTRUCTION (every oracle note passes its own rubric);
+    the simulated customer that triggers a re-open IS the rubric, so 'correct after re-open' is also by construction."""
+    by_id = {r["id"]: r for r in results}
+    seen, rows = set(), []
+    for r in results:
+        kind = "repeat" if r["truth"] in seen else "first"; seen.add(r["truth"])
+        if r["route"] == "reuse":
+            src = by_id.get(r.get("reused_learning_ticket")) or {}
+            corrected = r.get("reused_memory_id") in (src.get("corrected_memories") or [])
+            cls = "reuse_oracle_learning" if src.get("via") == "human" or corrected else "reuse_docs_learning"
+            detail = "oracle-corrected" if corrected else ("oracle-written" if src.get("via") == "human" else "docs")
+        else:
+            cls = {"human": "oracle_note", "kb": "docs_extraction"}.get(r.get("via"), "queued")
+            detail = None
+        note = (ORACLE.get(r["truth"]) or {}).get("engineer_note", "")
+        first = r.get("first_answer") or r["answer"]
+        rows.append({"id": r["id"], "kind": kind, "class": cls, "detail": detail,
+                     "first_contains_oracle_note": bool(note) and note in first,
+                     "final_contains_oracle_note": bool(note) and note in r["answer"],
+                     "first_ok": bool(r.get("first_contact_correct")), "final_ok": bool(r.get("correct")), "reopened": bool(r.get("reopened"))})
+    def agg(rs):
+        return {"n": len(rs), "correct": sum(x["first_ok"] for x in rs)}
+    # runs recorded before fix round 2 did not store the reused learning's source ticket: provenance of reuse is unknown there
+    reliable = all(r.get("reused_learning_ticket") for r in results if r["route"] == "reuse")
+    out = {"classes": PROVENANCE_CLASSES, "reliable": reliable, "rows": rows, "first_reply": {}}
+    for c in PROVENANCE_CLASSES:
+        rs = [x for x in rows if x["class"] == c]
+        if rs:
+            out["first_reply"][c] = {**agg(rs), "first": agg([x for x in rs if x["kind"] == "first"]), "repeat": agg([x for x in rs if x["kind"] == "repeat"])}
+            if c == "reuse_oracle_learning":
+                out["first_reply"][c]["oracle_written"] = sum(1 for x in rs if x["detail"] == "oracle-written")
+                out["first_reply"][c]["oracle_corrected"] = sum(1 for x in rs if x["detail"] == "oracle-corrected")
+    oracle = [x for x in rows if x["class"] in ("oracle_note", "reuse_oracle_learning")]
+    auto = [x for x in rows if x["class"] in ("docs_extraction", "reuse_docs_learning")]
+    out["first_contact"] = {"oracle_text": agg(oracle), "not_oracle_text": agg(auto),
+                            "oracle_text_verbatim": sum(x["first_contains_oracle_note"] for x in oracle)}
+    final_oracle = [x for x in rows if x["class"] in ("oracle_note", "reuse_oracle_learning") or x["reopened"]]
+    final_auto = [x for x in rows if x not in final_oracle]
+    out["after_reopen"] = {"oracle_text": {"n": len(final_oracle), "correct": sum(x["final_ok"] for x in final_oracle)},
+                           "not_oracle_text": {"n": len(final_auto), "correct": sum(x["final_ok"] for x in final_auto)},
+                           "reopen_replies_are_oracle_note": sum(1 for x in rows if x["reopened"] and x["final_contains_oracle_note"]),
+                           "reopened": sum(x["reopened"] for x in rows),
+                           "by_construction": "a reply that fails the rubric is re-opened by the simulated customer (the rubric itself) and replaced by the oracle note, which passes by construction"}
+    return out
+
+
 def summarize(results):
     S = lambda k: sum(r[k] for r in results)
     first_seen, naive_h = set(), 0
@@ -109,6 +166,7 @@ def summarize(results):
         "naive_full_context": {"prompt_tokens": S("naive_tokens"), "llm_calls": len(results), "human_escalations": naive_h},
         "first_vs_repeat": first_vs_repeat(results),
         "repeat_escalations": repeat_escalations(results),
+        "provenance": provenance(results),
         "meko_reported_tokens_saved": sum(((r.get("meko_token_savings") or {}).get("tokens_saved") or 0) for r in results),
     }
 
