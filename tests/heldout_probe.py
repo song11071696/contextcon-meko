@@ -53,7 +53,7 @@ def main():
         sys.exit("app/state.json is missing or has no datapack_id: run `python app/nevertwice.py setup NAME` first")
     if not ns:
         sys.exit("run eval/harness.py first (no namespace in app/state.json)")
-    tickets = " ".join(t["text"] for t in json.load(open(os.path.join(ROOT, "app", "data", "tickets.json"))))
+    tickets = " ".join(t["text"] for t in json.load(open(os.path.join(ROOT, "app", "data", "tickets.json"), encoding="utf-8")))
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     rows = []
     for i, (issue, text) in enumerate(PROBES):

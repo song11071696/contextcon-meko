@@ -32,6 +32,6 @@ if __name__ == "__main__":
     src = sys.argv[1] if len(sys.argv) > 1 else sorted(__import__("glob").glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "runs", "run-*.json")))[-1]
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval"))
     from metrics import relabel
-    run = relabel(json.load(open(src)))
+    run = relabel(json.load(open(src, encoding="utf-8")))
     t = build(run, sys.argv[2] if len(sys.argv) > 2 else "zebra-dpi")
     print(json.dumps(t, indent=1, ensure_ascii=False))

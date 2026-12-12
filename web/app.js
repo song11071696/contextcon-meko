@@ -1,3 +1,11 @@
+// --- live-badges: DOM-free, used only by the Live ask panel (never by the replay); tested by tests/live_badge_test.js ---
+function liveBadges(j) {
+  const b = [];
+  if (j && j.learning_unverified) b.push('<span class="pill human unverified" title="Answered from the docs by the pipeline and saved as a learning tagged [unverified] / verified=false; no engineer confirmed it and the curator never promotes it">unverified &middot; docs answer saved as unverified learning</span>');
+  if (j && j.reused_unverified) b.push('<span class="pill human unverified" title="The reused learning is an unverified docs-sourced answer; no engineer confirmed it">unverified &middot; reused docs-sourced learning</span>');
+  return b.join(" ");
+}
+// --- end live-badges ---
 (async function () {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -109,7 +117,7 @@
         const r = await fetch("api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: $("#ask-text").value, channel: "chat" }) });
         const j = await r.json();
         if (!r.ok) { $("#ask-out").innerHTML = `<p class="bad">${esc(j.error)}</p>`; return; }
-        $("#ask-out").innerHTML = `<div class="stage"><h3>${pill(j)} &middot; ${(j.wall_ms/1000).toFixed(1)} s &middot; ${esc(j.steps)} steps</h3><div class="answer">${esc(j.answer)}</div>${j.events.map(evHtml).join("")}</div>`;
+        $("#ask-out").innerHTML = `<div class="stage"><h3>${pill(j)}${liveBadges(j) ? " " + liveBadges(j) : ""} &middot; ${(j.wall_ms/1000).toFixed(1)} s &middot; ${esc(j.steps)} steps</h3><div class="answer">${esc(j.answer)}</div>${j.events.map(evHtml).join("")}</div>`;
       };
     }
   } catch (e) { /* static hosting: no live mode */ }

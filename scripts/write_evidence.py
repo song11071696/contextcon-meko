@@ -116,7 +116,7 @@ lines += ["**Re-graded frozen replies, not a new run.** The stored reply texts w
          f"| LLM calls (MODELLED; real: {N['real_llm_calls']}) | {N['llm_calls']} | {G['llm_calls']} | {V['llm_calls']} |",
          f"| Human hand-offs (NeverTwice MEASURED incl. {N['reopened']} re-opens; baselines by rule) | {N['human_escalations']} | {G['human_escalations']} | {V['human_escalations']} |", "",
          "Baseline rules: stateless RAG hands off when the issue is undocumented (ground-truth flag) or the best doc passage reranks below 0.50, otherwise one call with the top-3 doc chunks; naive sends all docs + all previous tickets every time, human only on the first occurrence of an undocumented issue (assumes a model that never misreads the long prompt).", "",
-         f"Totals: reuse hits {N['reused']}/32 (all repeats: {new['summary']['first_vs_repeat']['repeat']['reused']}/19), first-contact correct {N['first_contact_correct']}/32, correct after re-open {N["correct"]}/32 (by construction), re-opened {N['reopened']}. "
+         f"Totals: reuse hits {N['reused']}/32 (all repeats: {new['summary']['first_vs_repeat']['repeat']['reused']}/19), first-contact correct {N['first_contact_correct']}/32, correct after re-open {N['correct']}/32 (by construction), re-opened {N['reopened']}. "
          f"Meko calls by tool: {json.dumps(calls)}.", "",
          "## Shared datapack, namespace and contamination", "",
          "Meko Free allows 10 datapacks and all 10 are used, so this run shares datapack `nevertwice-parcelly-final` with the original run 20261212-075246 (same 32 ticket texts, its 16 memories and 14 promoted learnings). "

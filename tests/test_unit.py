@@ -160,7 +160,7 @@ class TestGrader(unittest.TestCase):
 
 class TestIsolation(unittest.TestCase):
     def test_pipeline_source_never_reads_ground_truth(self):
-        with open(os.path.join(ROOT, "app", "nevertwice.py")) as f:
+        with open(os.path.join(ROOT, "app", "nevertwice.py"), encoding="utf-8") as f:
             src = f.read()
         for bad in (r"ground_truth", r"rubric\.json", r"oracle_engineer", r"import grader", r"from grader", r"fixes\.json",
                     r"\[\"truth\"\]", r"get\(\"truth\"\)", r"\bt\[\"fix\"\]", r"\bt\.get\(\"fix\"\)"):
@@ -441,7 +441,7 @@ class TestCleanStart(unittest.TestCase):
         self.assertGreater(nt.ntok("hello world, labels print blank"), 3)
 
     def test_harness_has_until_done_and_portable_lock(self):
-        with open(os.path.join(ROOT, "eval", "harness.py")) as f:
+        with open(os.path.join(ROOT, "eval", "harness.py"), encoding="utf-8") as f:
             src = f.read()
         self.assertIn("--until-done", src); self.assertIn("msvcrt", src)
 
@@ -458,9 +458,165 @@ class TestCleanStart(unittest.TestCase):
         self.assertIn('r.get("reused_ns") == ns', src)
 
     def test_integration_test_does_not_default_to_keyless(self):
-        with open(os.path.join(ROOT, "tests", "integration_meko.py")) as f:
+        with open(os.path.join(ROOT, "tests", "integration_meko.py"), encoding="utf-8") as f:
             src = f.read()
         self.assertNotIn('setdefault("ALLOW_KEYLESS"', src)
+
+
+class TestUnverifiedReuse(unittest.TestCase):
+    """Fix round 4, audit M1/L1/L2: reuse of an unverified (live doc-sourced) learning is never called verified."""
+    T = {"id": "LIVE-9", "channel": "chat", "customer": "there", "text": "Express webhook signature mismatch"}
+    VERIFIED_WORD = re.compile(r"\bverified\b", re.I)   # matches "verified" / "Verified", not "unverified"
+
+    def _reuse(self, mem_text, md):
+        mem = [{"id": "m1", "memory": mem_text, "raw_similarity_score": 0.9, "metadata": dict({"kind": "resolution", "fix_id": "kb:x"}, **md),
+                "agent_id": "nevertwice:solver"}]
+        d = make_desk(memory_hits=mem)
+        seen = []
+        d.gen = lambda system, user: seen.append((system, user)) or None   # capture the prompt; extraction mode (no model)
+        out = d.handle(dict(self.T), "nevertwice:triage-chat")
+        add = [a for t, a in d.m.calls if t == "conversation_add_message"][0]
+        return out, seen[0], add
+
+    def test_unverified_reuse_prompt_plan_trace_and_metadata_say_unverified(self):
+        out, (system, user), add = self._reuse("[unverified] [fix:kb:x] [ticket:LIVE-2] RESOLVED - x. Symptom: s Resolution: use raw bytes",
+                                               {"verified": False, "ticket": "LIVE-2"})
+        self.assertEqual(out["route"], "reuse"); self.assertTrue(out["reused_unverified"])
+        trace = json.dumps(add["plan"]) + " " + add["reasoning"]
+        for text in (system, user, trace):
+            self.assertIsNone(self.VERIFIED_WORD.search(text), text)          # no "verified resolution" phrasing anywhere
+            self.assertIn("unverified", text.lower())
+        self.assertIn("Unverified docs-sourced resolution:", user)
+        self.assertIn("unverified docs-sourced resolution", add["plan"][1])
+        self.assertIs(json.loads(add["metadata"])["unverified"], True)
+        self.assertEqual(system, nt.SYSTEM_REUSE_UNVERIFIED)
+
+    def test_verified_reuse_keeps_verified_wording(self):
+        out, (system, user), add = self._reuse("[fix:kb:x] [ticket:T-101] RESOLVED - x. Symptom: s Resolution: use raw bytes", {"ticket": "T-101"})
+        self.assertFalse(out["reused_unverified"])
+        self.assertEqual(system, nt.SYSTEM_REUSE); self.assertIn("Verified resolution:", user)
+        self.assertTrue(add["plan"][1].startswith("Reuse verified resolution kb:x"))
+        self.assertNotIn("unverified", json.loads(add["metadata"]))
+
+    def test_untagged_learning_from_a_non_harness_ticket_is_treated_as_unverified(self):
+        # L1: e.g. the PROBE-6 docs learning saved at fabef5c before tagging existed (read-side only, no Meko writes)
+        out, (system, _), add = self._reuse("[ns:run-x] [fix:kb:x] [ticket:PROBE-6] RESOLVED - x. Symptom: s Resolution: use raw bytes",
+                                            {"ticket": "PROBE-6", "ns": "run-x"})
+        self.assertTrue(out["reused_unverified"]); self.assertEqual(system, nt.SYSTEM_REUSE_UNVERIFIED)
+        self.assertTrue(nt.learning_is_unverified({"kind": "resolution"}, "[fix:x] RESOLVED"))          # no ticket at all
+        self.assertFalse(nt.learning_is_unverified({"kind": "resolution", "ticket": "T-7"}, ""))       # harness ticket
+        self.assertFalse(nt.learning_is_unverified({"ticket": "LIVE-1", "verified": True}, ""))        # explicit verified key wins
+        self.assertTrue(nt.learning_is_unverified(None, "[fix:x] [ticket:LIVE-1] RESOLVED"))           # shared chunk from a live ticket
+        self.assertFalse(nt.learning_is_unverified(None, "[fix:x] [ticket:T-1] RESOLVED"))             # shared chunk from the harness
+
+    def test_unverified_shared_chunk_reuse_is_flagged(self):
+        shared = [{"chunk_text": "[fix:kb:x] [ticket:LIVE-1] RESOLVED. Resolution: use raw bytes", "rerank_score": 0.99,
+                   "metadata_filters": {"source": "memory", "memory_id": "m9", "agent_id": "nevertwice:solver"}}]
+        d = make_desk(shared_hits=shared)
+        out = d.handle(dict(self.T), "nevertwice:triage-chat")
+        add = [a for t, a in d.m.calls if t == "conversation_add_message"][0]
+        self.assertTrue(out["reused_unverified"]); self.assertIs(json.loads(add["metadata"])["unverified"], True)
+
+    def test_handoff_plan_step_is_labelled_deferred_in_extraction_mode(self):
+        d = make_desk(engineer=eng_for("zebra-dpi"), kb_hits=[{"chunk_text": "Section: x\n\nunrelated", "rerank_score": 0.1}])
+        d.handle({"id": "T-8", "channel": "email", "customer": "H", "text": "blank labels"}, "nevertwice:triage-email")
+        plans = [a["plan"] for t, a in d.m.calls if t == "conversation_add_message" and "Read triage hand-off" in json.dumps(a.get("plan"))]
+        self.assertEqual(plans[0][0], "Read triage hand-off conversation (deferred, trace only)")
+
+
+class TestServerUnverifiedFlags(unittest.TestCase):
+    """L2: /api/ask returns learning_unverified / reused_unverified (fake Desk, local socket only, no Meko)."""
+    def _ask(self, out):
+        import importlib, threading, urllib.request
+        server = importlib.import_module("server")
+        class FakeDesk:
+            def __init__(self, dp, ns=None): self.rec = nt.Recorder()
+            def handle(self, t, agent): return dict(out, id=t["id"])
+        env = {"MEKO_API_KEY": FAKE_TOKEN, "MEKO_DATAPACK_ID": "dp-test", "NEVERTWICE_NS": "run-x"}
+        with mock.patch.dict(os.environ, env), mock.patch.object(nt, "Desk", FakeDesk):
+            httpd = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+            th = threading.Thread(target=httpd.serve_forever, daemon=True); th.start()
+            try:
+                req = urllib.request.Request(f"http://127.0.0.1:{httpd.server_address[1]}/api/ask", data=json.dumps({"text": "webhook signature fails on express"}).encode(),
+                                             headers={"Content-Type": "application/json"}, method="POST")
+                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                body = opener.open(req, timeout=10).read().decode()
+            finally:
+                httpd.shutdown(); httpd.server_close()
+        self.assertNotIn(FAKE_TOKEN, body)
+        return json.loads(body)
+
+    def test_ask_response_carries_extraction_flag(self):
+        j = self._ask({"route": "escalate", "via": "kb", "answer": "a", "learning_unverified": True})
+        self.assertIs(j["learning_unverified"], True); self.assertIsNone(j["reused_unverified"])
+
+    def test_ask_response_carries_reuse_flag(self):
+        j = self._ask({"route": "reuse", "via": "memory", "answer": "a", "reused_unverified": True})
+        self.assertIs(j["reused_unverified"], True); self.assertIsNone(j["learning_unverified"])
+
+
+class TestLiveBadgeJS(unittest.TestCase):
+    """L2: the Live ask panel shows an 'unverified' badge for both flags. Runs tests/live_badge_test.js under node when node is installed."""
+    def test_node_live_badge_function(self):
+        import shutil, subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed; the static checks in test_app_js_wires_badge_into_live_panel_only still run")
+        r = subprocess.run([node, os.path.join(ROOT, "tests", "live_badge_test.js")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr); self.assertIn("6 checks ok", r.stdout)
+
+    def test_app_js_wires_badge_into_live_panel_only(self):
+        with open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("j.learning_unverified", src); self.assertIn("j.reused_unverified", src)
+        calls = [m.start() for m in re.finditer(r"(?<!function )liveBadges\(j\)", src)]
+        self.assertEqual(len(calls), 2)                                   # both in the one Live ask render line
+        live = src.index('$("#ask-out").innerHTML = `<div class="stage">')
+        self.assertTrue(all(live < c < src.index("\n", live) for c in calls))
+
+
+class TestPythonCompat(unittest.TestCase):
+    """M2: every tracked .py compiles; no nested same-quote f-strings (Python 3.12-only syntax; CLEAN_START says 3.10+)."""
+    def _py_files(self):
+        out = []
+        for d in ("app", "eval", "scripts", "tests"):
+            for fn in sorted(os.listdir(os.path.join(ROOT, d))):
+                if fn.endswith(".py"):
+                    out.append(os.path.join(ROOT, d, fn))
+        return out
+
+    def test_all_py_files_py_compile(self):
+        import py_compile, tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            for i, p in enumerate(self._py_files()):
+                py_compile.compile(p, cfile=os.path.join(tmp, f"{i}.pyc"), doraise=True)
+
+    def test_no_nested_same_quote_fstrings(self):
+        pat = re.compile(r"""\bf"[^"\n]*\{[^}"\n]*\["|\bf'[^'\n]*\{[^}'\n]*\['""")
+        bad = []
+        for p in self._py_files():
+            with open(p, encoding="utf-8") as f:
+                for n, line in enumerate(f, 1):
+                    if pat.search(line):
+                        bad.append(f"{os.path.relpath(p, ROOT)}:{n}")
+        self.assertEqual(bad, [])
+
+    def test_compiles_under_python_3_10_and_3_11_when_installed(self):
+        import shutil, subprocess
+        found = 0
+        for v in ("3.10", "3.11"):
+            exe = shutil.which("python" + v)
+            if not exe and shutil.which("uv"):
+                r = subprocess.run(["uv", "python", "find", "--no-python-downloads", v], capture_output=True, text=True)
+                exe = r.stdout.strip() if r.returncode == 0 and v in r.stdout else None
+            if not exe:
+                continue
+            found += 1
+            code = "import ast,sys\nfor p in sys.argv[1:]: ast.parse(open(p,encoding='utf-8').read(), p)"
+            r = subprocess.run([exe, "-c", code, *self._py_files()], capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, f"python{v}: {r.stderr}")
+        if not found:
+            self.skipTest("no python3.10/3.11 interpreter installed")
 
 
 if __name__ == "__main__":

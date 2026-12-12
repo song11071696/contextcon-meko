@@ -38,6 +38,26 @@ SYSTEM = ("You are a Tier-2 support engineer for Parcelly, a shipping-label API.
           "If the context does not contain the answer, say so and escalate.")
 SYSTEM_REUSE = ("You are a Parcelly support agent. A verified resolution for this issue is given. Adapt it into a "
                 "short reply to the merchant's ticket (2-3 sentences). Do not add facts.")
+# reuse of a live doc-sourced learning that nobody confirmed: never described to the model (or in the trace) as verified
+SYSTEM_REUSE_UNVERIFIED = ("You are a Parcelly support agent. An unverified docs-sourced resolution for this issue is given "
+                           "(extracted from the documentation by an earlier automated reply; no engineer has confirmed it). "
+                           "Adapt it into a short reply to the merchant's ticket (2-3 sentences). Do not add facts.")
+
+
+def learning_is_unverified(metadata=None, text=""):
+    """A learning is unverified when it says so ([unverified] tag / verified=false), or when it has no verified key and
+    does not come from a harness ticket (T-...), e.g. a live or probe learning saved before tagging existed (audit L1).
+    Read-side only: nothing is written back to Meko."""
+    md, text = metadata or {}, text or ""
+    if md.get("verified") is False or "[unverified]" in text:
+        return True
+    if md.get("verified") is True:
+        return False
+    tag = re.search(r"\[ticket:([^\]]+)\]", text)
+    ticket = md.get("ticket") or (tag.group(1) if tag else None)
+    if ticket is None and not md:      # promoted (shared) chunk without a ticket tag: promotion never takes unverified learnings
+        return False
+    return not str(ticket or "").startswith("T-")
 
 
 def ntok(s):
@@ -301,7 +321,7 @@ class Desk:
             md = best_mem.get("metadata") or {}
             hit = {"via": "memory", "memory_id": best_mem["id"], "text": best_mem["memory"], "fix": md.get("fix_id"),
                    "score": round(sc(best_mem), 3), "artifact": md.get("artifact_hash"), "author": best_mem.get("agent_id"),
-                   "ns": md.get("ns"), "unverified": md.get("verified") is False}
+                   "ns": md.get("ns"), "unverified": learning_is_unverified(md, best_mem.get("memory"))}
         if not hit:
             # promoted (team-shared) learnings live in the knowledge base with source=memory. With a namespace, older runs'
             # identical learnings compete for the same slots, so the shared search looks a little deeper (limit 8 vs 3).
@@ -316,7 +336,8 @@ class Desk:
                     m = re.search(r"\[fix:([a-z0-9:-]+)\]", k["chunk_text"])
                     a = re.search(r"\[artifact:([0-9a-f]{64})\]", k["chunk_text"])
                     hit = {"via": "shared", "memory_id": mf.get("memory_id"), "text": k["chunk_text"], "fix": m.group(1) if m else None,
-                           "score": round(k.get("rerank_score"), 3), "artifact": a.group(1) if a else None, "author": mf.get("agent_id")}
+                           "score": round(k.get("rerank_score"), 3), "artifact": a.group(1) if a else None, "author": mf.get("agent_id"),
+                           "unverified": learning_is_unverified(None, k["chunk_text"])}
                     break
             if not out["kb_chunks"]:
                 out["kb_chunks"] = [{"text": k["chunk_text"], "rerank": k.get("rerank_score"), "source": (k.get("metadata_filters") or {}).get("source", "document")}
@@ -347,15 +368,19 @@ class Desk:
         # never echo another customer's ticket text: keep only the resolution part of the learning
         if "Resolution:" in resolution:
             resolution = resolution.split("Resolution:", 1)[1].strip()
-        prompt = f"{SYSTEM_REUSE}\n\nVerified resolution:\n{resolution}\n\nTicket:\n{t['text']}"
-        g = self.gen(SYSTEM_REUSE, prompt.split("\n\n", 1)[1])
+        unverified = bool(hit.get("unverified") or "[unverified]" in hit["text"])
+        system, label = (SYSTEM_REUSE_UNVERIFIED, "Unverified docs-sourced resolution") if unverified else (SYSTEM_REUSE, "Verified resolution")
+        prompt = f"{system}\n\n{label}:\n{resolution}\n\nTicket:\n{t['text']}"
+        g = self.gen(system, prompt.split("\n\n", 1)[1])
         answer = g[0] if g else f"Hi {t.get('customer','there')}, we've seen this before. {resolution}"
-        plan = ["Search shared context for this symptom", f"Reuse verified resolution {hit['fix']} ({hit['via']}, score {hit['score']})",
-                "Reply without escalating to Tier-2"]
+        step = (f"Reuse unverified docs-sourced resolution {hit['fix']} ({hit['via']}, score {hit['score']}; not confirmed by an engineer)"
+                if unverified else f"Reuse verified resolution {hit['fix']} ({hit['via']}, score {hit['score']})")
+        plan = ["Search shared context for this symptom", step, "Reply without escalating to Tier-2"]
         msg = self.call(agent, "conversation_add_message", conversation_id=cid, agent_id=agent, input=t["text"], output=answer,
                         reasoning=f"A {hit['via']} learning written by {hit.get('author')} matches this symptom (score {hit['score']}); "
-                                  f"reusing it avoids a second investigation.", plan=plan,
-                        metadata=json.dumps({"route": "reuse", "fix_id": hit["fix"], "via": hit["via"]}))
+                                  + ("it is an unverified docs-sourced learning (no engineer confirmed it); " if unverified else "")
+                                  + "reusing it avoids a second investigation.", plan=plan,
+                        metadata=json.dumps({"route": "reuse", "fix_id": hit["fix"], "via": hit["via"], **({"unverified": True} if unverified else {})}))
         ut = usage_tokens(g[1]) if g else None
         if ut:  # LLM mode only: log the provider-reported usage of the reply call (no extra call in extraction mode)
             self.call(agent, "track_token_usage", conversation_id=cid, name="Reuse reply (provider-reported usage)",
@@ -365,7 +390,7 @@ class Desk:
             self.reuse_counts[hit["memory_id"]] = self.reuse_counts.get(hit["memory_id"], 0) + 1
         ns_tag = re.search(r"\[ns:([^\]]+)\]", hit["text"])
         extra["reused_ns"] = hit.get("ns") or (ns_tag.group(1) if ns_tag else None)
-        extra["reused_unverified"] = bool(hit.get("unverified") or "[unverified]" in hit["text"])
+        extra["reused_unverified"] = unverified
         return {"route": "reuse", "via": hit["via"], "fix_used": hit["fix"], "reuse_score": hit["score"], "answer": answer,
                 "reused_learning_ticket": src_ticket.group(1) if src_ticket else None, "reused_memory_id": hit.get("memory_id"),
                 "prompt_tokens": ntok(prompt), "llm_calls": 1, "human": False, "reused_from": hit.get("author"),
@@ -455,7 +480,7 @@ class Desk:
         else:
             ho["handoff_read"] = "blocking"
         reasoning += f" Hand-off read ({ho['handoff_turns']} Tier-1 turn(s)): {ho['note'][:240]}"
-        plan = ["Read triage hand-off conversation", "Pick best knowledge passage or escalate to human",
+        plan = ["Read triage hand-off conversation" + (" (deferred, trace only)" if ho["handoff_read"] == "deferred" else ""), "Pick best knowledge passage or escalate to human",
                 "Save resolution as memory + artifact", "Reply to merchant"]
         msg = self.call(solver, "conversation_add_message", conversation_id=scid, agent_id=solver, input=t["text"], output=answer,
                         reasoning=reasoning, plan=plan, metadata=json.dumps({"route": source, "fix_id": fix, "handoff_turns": ho["handoff_turns"]}))
@@ -516,7 +541,7 @@ class Desk:
         fixes = sorted({m.group(1) for h in hits for m in [re.search(r"\[fix:([a-z0-9:-]+)\]", h)] if m})
         self.call(agent, "conversation_add_message", conversation_id=cid, agent_id=agent, input=q,
                   output="Support-verified issues: " + ", ".join(fixes), reasoning="Read promoted support learnings from the shared datapack.",
-                  plan=["Search shared context", "List human-verified fixes", "File doc/bug follow-ups"])
+                  plan=["Search shared context", "List oracle-verified (simulated engineer) fixes", "File doc/bug follow-ups"])
         return {"agent": agent, "query": q, "conversation_id": cid, "fixes_found": fixes, "hits": len(hits)}
 
     # ------------------------------------------------------------ curator
@@ -537,7 +562,7 @@ class Desk:
         status = self.call(agent, "selflearning_status", conversation_id=cid, last="7d")
         report["quality_before"] = status.get("quality")
         report["open_fixes"] = status.get("open_fixes")
-        # promote: human-verified fixes, or any learning reused at least once; never an unverified live docs answer
+        # promote: oracle-verified (simulated engineer) fixes, or any learning reused at least once; never an unverified live docs answer
         promote = [mid for mid, info in self.memories.items()
                    if not info.get("promoted") and not info.get("unverified")
                    and (info["source"] == "human" or self.reuse_counts.get(mid, 0) >= 1)]
@@ -578,7 +603,7 @@ class Desk:
         report["verified"] = verified
         self.call(agent, "conversation_add_message", conversation_id=cid, agent_id=agent,
                   input=f"Curation pass {label}", output=f"Promoted {len(promote)} learnings to shared knowledge; replayed {len(verified)} weak searches.",
-                  reasoning="Human-verified or already-reused resolutions are safe to share with every agent and teammate on the datapack.",
+                  reasoning="Oracle-verified (simulated engineer) or already-reused resolutions (never unverified live docs answers) are safe to share with every agent and teammate on the datapack.",
                   plan=["List learnings with authors", "Read self-learning quality", "Promote verified learnings", "Replay weak searches"])
         status2 = self.call(agent, "selflearning_status", conversation_id=cid, last="7d")
         report["quality_after"] = status2.get("quality")

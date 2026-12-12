@@ -50,14 +50,14 @@ python app/server.py --port 8080
 The browser only talks to `/api/ask`; the key never leaves the server. `/api/ask` is rate-limited (6/min globally by default, `ASK_PER_MINUTE`). Live mode needs this local server (or `python app/nevertwice.py ask "..."`) and a Meko key; without `MEKO_API_KEY` the client stops with a clear error.
 
 What live mode writes (it has no simulated engineer and no re-opening customer):
-- a matching learning is reused (a reused unverified learning is flagged `reused_unverified`);
+- a matching learning is reused (a reused unverified learning is flagged `reused_unverified`, described as an "unverified docs-sourced resolution" in the prompt, trace plan and message metadata, and badged "unverified" in the Live ask panel; untagged learnings from non-`T-` tickets count as unverified);
 - otherwise, if a doc passage reranks ≥ 0.50, the **doc-extracted answer is sent and saved as a learning**, tagged `[unverified]` (text) and `verified=false` (metadata). Confirmation of live doc-sourced learnings is not implemented; they stay unverified and are never promoted by the curator. A later live ask in the same namespace can still reuse it from memory;
 - only when there is **no trustworthy doc passage** is the ticket queued for a person, and then **nothing is written** to memory.
 
 ## Tests
 
 ```bash
-python -m unittest discover -s tests -v      # 44 unit tests, Meko and LLM provider mocked, no network
+python -m unittest discover -s tests -v      # 56 unit tests, Meko and LLM provider mocked, no network (runs tests/live_badge_test.js too when node is installed)
 python tests/integration_meko.py             # 13 real-Meko checks incl. a live ask through the server; writes evidence/integration-*.jsonl
 python tests/heldout_probe.py                # 6 held-out paraphrases from fresh conversations; writes evidence/heldout-probe-*.json
 ```

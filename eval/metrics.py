@@ -1,4 +1,4 @@
-"""Metrics for a recorded run. Evaluation side only (uses ground truth + the independent rubric).
+"""Metrics for a recorded run. Evaluation side only (uses ground truth + the keyword rubric in eval/rubric.json; not a semantic grader).
 
 MEASURED  = observed in the run (wall time, Meko time, hand-off sleeps, Meko calls, polls, steps, routes, reuse hits).
 GRADED    = reply body judged against eval/rubric.json (first contact and after a simulated re-open).
@@ -16,7 +16,7 @@ METRIC_LABELS = {
                  "other_ms = wall - meko - sleep (local work, gaps)", "meko_calls (incl. hand-off polls); extra_polls = polls beyond one read",
                  "steps = Meko calls + human hand-offs", "Tier-2 escalations", "human hand-offs (engineer = simulated ORACLE)",
                  "reuse hits (answered from a learning)", "reuse issue match: the reused learning came from a ticket with the same true issue"],
-    "graded": ["first_contact_correct: first reply body passes the independent rubric (eval/rubric.json)",
+    "graded": ["first_contact_correct: first reply body passes the keyword rubric (eval/rubric.json; not semantic)",
                "correct_after_reopen: final reply body passes the rubric (a failed first reply is re-opened by a simulated ORACLE customer)"],
     "modelled": ["llm_calls = LLM calls the pipeline would make in LLM mode (real calls are real_llm_calls)",
                  "prompt_tokens = tokenizer count of the prompt each approach would send (estimate, nothing was sent)",
