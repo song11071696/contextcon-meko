@@ -1,6 +1,6 @@
 # Demo video: release record
 
-Video not yet uploaded; will be published unlisted after owner approval.
+Published publicly on 2026-12-12 with owner approval: https://youtu.be/cR2ZaxXY7ug (player shows 2:53). The SHA-256 below is of the local master file that was uploaded; YouTube re-encodes, so it cannot verify the player version.
 
 | Field | Value |
 |---|---|
