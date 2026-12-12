@@ -1,0 +1,14 @@
+# secrets / local state - never commit
+.env
+*.key
+app/state.json
+app/checkpoint.json*
+app/.run.lock
+app/runs/dev/
+__pycache__/
+*.pyc
+dist/
+media/video/*.mp4
+media/video/frames/
+app/runs/latest.json
+scripts/.scan-local

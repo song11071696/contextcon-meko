@@ -1,0 +1,69 @@
+"""Render docs/NeverTwice-slides.pdf from HTML (needs playwright + chromium)."""
+import asyncio, json, os, base64
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+run = json.load(open(os.path.join(ROOT, "web", "data", "run.json")))
+S = run["summary"]; F, R = S["first_vs_repeat"]["first"], S["first_vs_repeat"]["repeat"]; N, G, V = S["nevertwice"], S["stateless_rag"], S["naive_full_context"]
+img = lambda n: "data:image/png;base64," + base64.b64encode(open(os.path.join(ROOT, "media", "shots", n), "rb").read()).decode()
+slides = [
+ f"""<h1>Never<span>Twice</span></h1><h2>Support agents that never solve the same problem twice</h2>
+ <p>ContextCon: Remember Everything · Meko by YugabyteDB · Theme 2 "Never Solve It Twice" + shared memory</p>
+ <p class=small>All product, customer and ticket data is synthetic.</p>""",
+ """<h3>The problem</h3><ul><li>Most of a support queue is repeats, but every bot, channel and engineer keeps its own partial context.</li>
+ <li>The same root cause gets investigated again and again: Tier-2 time, engineer time, tokens.</li>
+ <li>Stuffing all docs and history into every prompt does not scale; stateless RAG forgets what humans already solved.</li></ul>""",
+ """<h3>The idea: one datapack, learn once, reuse everywhere</h3><table><tr><th>Agent</th><th>Job</th></tr>
+ <tr><td>triage-email / triage-chat</td><td>Tier-1 bots on two channels. Reuse verified learnings or hand off with reasoning</td></tr>
+ <tr><td>solver</td><td>Reads the hand-off, answers from docs or brings in a human once; saves memory + artifact + decision trace</td></tr>
+ <tr><td>curator</td><td>Promotes verified learnings to shared knowledge; runs Meko self-learning (status → log → verify)</td></tr>
+ <tr><td>claude_code:parcelly-api</td><td>Engineering coding agent reads what support learned</td></tr></table>""",
+ """<h3>Meko at the core</h3><table><tr><th>Surface</th><th>Use</th></tr>
+ <tr><td>context_search</td><td>every ticket: memory + KB + past conversations in one call</td></tr>
+ <tr><td>Knowledge base</td><td>presigned upload, hybrid search, rerank gates "answer from docs"</td></tr>
+ <tr><td>memory_add / update / get_all</td><td>resolutions with fix id + artifact hash; wrong learnings corrected in place</td></tr>
+ <tr><td><b>memory_promote</b></td><td>private agent memory → shared team knowledge</td></tr>
+ <tr><td>Conversations + reasoning/plan</td><td>hand-off and decision traces; track_token_usage</td></tr>
+ <tr><td>artifact_put / get</td><td>full write-ups handed between agents whole</td></tr>
+ <tr><td>selflearning_status / query_log / verify</td><td>prove weak searches become strong after learning</td></tr></table>""",
+ f"""<h3>Results: first occurrence vs repeat</h3><p class=small>Real recorded run, 32 synthetic tickets, {len(run['events'])} real Meko calls</p>
+ <table><tr><th></th><th>First ({F['tickets']})</th><th>Repeat ({R['tickets']})</th></tr>
+ <tr><td>Avg time to resolve</td><td>{F['avg_wall_ms']/1000:.1f} s</td><td class=g>{R['avg_wall_ms']/1000:.1f} s</td></tr>
+ <tr><td>Avg steps</td><td>{F['avg_steps']}</td><td class=g>{R['avg_steps']}</td></tr>
+ <tr><td>Avg prompt tokens</td><td>{F['avg_prompt_tokens']}</td><td class=g>{R['avg_prompt_tokens']}</td></tr>
+ <tr><td>Tier-2 escalations</td><td>{F['tier2_escalations']}/{F['tickets']}</td><td class=g>{R['tier2_escalations']}/{R['tickets']}</td></tr>
+ <tr><td>Answered by reuse</td><td>0</td><td class=g>{R['reused']}</td></tr></table>
+ <p class=small>Human time excluded from wall time; human hand-offs counted separately.</p>""",
+ f"""<h3>Against baselines (same 32 tickets)</h3><table><tr><th></th><th>NeverTwice</th><th>Stateless RAG</th><th>Naive full context</th></tr>
+ <tr><td>Prompt tokens</td><td class=g>{N['prompt_tokens']:,}</td><td>{G['prompt_tokens']:,}</td><td>{V['prompt_tokens']:,}</td></tr>
+ <tr><td>LLM calls</td><td>{N['llm_calls']}</td><td>{G['llm_calls']}</td><td>{V['llm_calls']}</td></tr>
+ <tr><td>Human hand-offs</td><td class=g>{N['human_escalations']}</td><td>{G['human_escalations']}</td><td>{V['human_escalations']}</td></tr></table>
+ <ul><li>96% fewer prompt tokens than naive; 9 fewer human hand-offs than stateless RAG</li><li>31/32 right at first contact; the one miss was re-opened and corrected with memory_update</li></ul>
+ <p class=small>Tokens counted with cl100k on the exact prompt each approach sends; recorded run in extractive mode (no LLM called).</p>""",
+ f"""<h3>Judge trace: learn once, reuse by another agent</h3><img src="{img('04-trace-top.png')}">""",
+ f"""<h3>Promote to shared, then cross-agent reuse</h3><div class=two><img src="{img('06-trace-curator.png')}"><img src="{img('07-trace-reuse.png')}"></div>""",
+ f"""<h3>Self-learning and correction</h3><div class=two><img src="{img('11-curation.png')}"><img src="{img('10-reopened.png')}"></div>""",
+ """<h3>Built to be checked</h3><ul><li>Static replay of the real run: every Meko call with timestamp, agent and ids</li>
+ <li>15 unit tests (Meko mocked) + 13-check live integration test with scrubbed evidence log</li>
+ <li>Key stays server-side; responses scrubbed of account ids; secret scan before commit</li>
+ <li>Limits: synthetic data, simulated human engineer, thresholds tuned on dev runs</li></ul>
+ <h3>Next</h3><ul><li>Plug in Zendesk/Intercom webhooks; LLM mode on by default</li><li>Datapack sharing per team; Claude Code / Cursor engineers on the same datapack</li></ul>
+ <p class=small>github.com/song11071696/contextcon-meko · MIT</p>""",
+]
+css = """@page{size:1280px 720px;margin:0}body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+.s{width:1280px;height:720px;box-sizing:border-box;padding:56px 72px;background:#0e1116;color:#e6edf3;page-break-after:always;overflow:hidden;position:relative}
+h1{font-size:88px;margin:140px 0 10px}h1 span,.g{color:#3fb950}h2{font-size:34px;font-weight:500;color:#c9d1d9}h3{font-size:36px;margin:0 0 22px;color:#58a6ff}
+p,li{font-size:24px;line-height:1.45}.small{font-size:17px;color:#8b949e}table{border-collapse:collapse;width:100%;font-size:21px}td,th{color:#e6edf3;border-bottom:1px solid #30363d;padding:9px 12px;text-align:left}th{color:#8b949e !important}
+img{max-width:100%;max-height:560px;border:1px solid #30363d;border-radius:8px}.two{display:flex;gap:16px}.two img{width:50%}
+.n{position:absolute;bottom:20px;right:36px;color:#8b949e;font-size:15px}"""
+html = f"<!doctype html><html><head><meta charset=utf-8><style>{css}</style></head><body>" + "".join(f"<div class=s>{s}<div class=n>{i+1}/{len(slides)}</div></div>" for i, s in enumerate(slides)) + "</body></html>"
+open(os.path.join(ROOT, "docs", "slides", "slides.html"), "w").write(html)
+async def main():
+    from playwright.async_api import async_playwright
+    async with async_playwright() as p:
+        b = await p.chromium.launch(); pg = await b.new_page()
+        await pg.set_content(html); await pg.wait_for_timeout(500)
+        await pg.pdf(path=os.path.join(ROOT, "docs", "NeverTwice-slides.pdf"), width="1280px", height="720px", print_background=True)
+        for i in range(len(slides)):
+            await pg.set_viewport_size({"width": 1280, "height": 720})
+        await b.close()
+asyncio.run(main())
+print("ok", len(slides), "slides")

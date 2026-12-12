@@ -1,0 +1,4 @@
+requests>=2.31
+tiktoken>=0.7
+# optional, only for scripts/screenshots.py and slides/video rendering
+# playwright>=1.48

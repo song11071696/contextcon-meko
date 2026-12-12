@@ -1,0 +1,16 @@
+GET /api/health
+POST /api/ask
+PASS conversation_create returns id 
+PASS memory_add stores a memory cd7a091f-f086-4b42-a00d-b5332e2dc75f
+PASS memory_search finds it (cross-agent store) 
+PASS context_search returns buckets + match_quality high
+PASS promoted (shared) learning is in the knowledge base 1 shared hits
+PASS artifact round-trips byte-exact 27b30b2d9c9f44e86bf72ff3b3afebfdfada615f264918e35ae80c0f83b5d04a
+FAIL conversation turn keeps reasoning + plan (decision trace) 
+PASS selflearning_status reports quality {"pct": 41, "potential_pct": 100, "searches": 34, "high": 14}
+PASS datapack has collective (promoted) memories collective=14 kb_files=6
+PASS server /api/health live 
+PASS live ask reuses the shared fix (no Tier-2, no human) route=reuse via=shared fix=zebra-dpi 4.2s steps=6
+PASS live response carries no key or account id 
+PASS memory_delete_by_id cleans up canaries 2 deleted
+12/13 checks passed; log: evidence/integration-20261212T080106Z.jsonl

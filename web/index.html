@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NeverTwice - support agents that never solve the same problem twice (Meko)</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header>
+  <div class="brand">Never<span>Twice</span></div>
+  <nav><a href="#overview">Overview</a><a href="#trace">Judge trace</a><a href="#tickets">Tickets</a><a href="#curation">Curation</a><a href="#ask" id="nav-ask" hidden>Live ask</a></nav>
+</header>
+<main>
+<section id="overview">
+  <h1>No support agent solves the same problem twice.</h1>
+  <p class="lead">Three agents (an email bot, a chat bot and a Tier-2 solver) plus a curator share <b>one Meko datapack</b>.
+  The first time an issue arrives it is investigated once (from the docs or by a human engineer); the fix is saved as memory with its full write-up as an artifact,
+  the curator promotes verified fixes to shared team knowledge, and every later agent answers the repeat in seconds.</p>
+  <p class="note" id="runmeta"></p>
+  <h2>First occurrence vs repeat (real run, 32 synthetic tickets)</h2>
+  <table id="fvr" class="grid"></table>
+  <h2>Against two baselines on the same 32 tickets</h2>
+  <table id="base" class="grid"></table>
+  <p class="note">Token figures are prompt tokens counted with the cl100k tokenizer on the exact context each approach would send to an LLM. The recorded run used extractive mode (no LLM was called). Human time is not inside wall time; human hand-offs are counted separately. See README &rarr; Metrics for method and caveats.</p>
+  <h2>Meko surfaces used in this run</h2>
+  <div id="calls" class="chips"></div>
+</section>
+
+<section id="trace">
+  <h1>Judge trace: learn once, reuse everywhere</h1>
+  <p class="lead" id="trace-lead"></p>
+  <div id="stages"></div>
+</section>
+
+<section id="tickets">
+  <h1>Ticket stream</h1>
+  <p class="note">Day 1: email queue (nevertwice:triage-email). End of day 1: curator. Day 2: live chat (nevertwice:triage-chat), a different agent with no local state. Click a ticket.</p>
+  <table id="tix" class="grid clickable"></table>
+  <div id="ticket-detail"></div>
+</section>
+
+<section id="curation">
+  <h1>Curator and self-learning loop</h1>
+  <div id="cur"></div>
+</section>
+
+<section id="ask" hidden>
+  <h1>Live ask (server mode)</h1>
+  <p class="note">Runs one ticket through the real pipeline on Meko via the preview server. The Meko key stays on the server.</p>
+  <textarea id="ask-text" rows="3" placeholder="e.g. our new 300 dpi Zebra printer prints blank labels"></textarea>
+  <button id="ask-btn">Send to triage</button>
+  <div id="ask-out"></div>
+</section>
+</main>
+<footer>NeverTwice &middot; ContextCon (Meko by YugabyteDB) &middot; Parcelly, its customers and tickets are synthetic. Static replay of a recorded run.</footer>
+<script src="data/run.js"></script><script src="data/trace.js"></script><script src="app.js"></script>
+</body></html>

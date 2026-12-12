@@ -1,0 +1,123 @@
+{
+ "auth-env-mismatch": {
+  "title": "Test key used against live host (key environment mismatch)",
+  "documented": true,
+  "check": [
+   "environment mismatch",
+   "pk_test",
+   "sandbox"
+  ],
+  "engineer_note": "You are sending a test key (pk_test_) to the live host. Use your pk_live_ key against api.parcelly.io, or keep the test key and call sandbox.parcelly.io."
+ },
+ "auth-key-rotated": {
+  "title": "API key rotated, 24h grace period expired",
+  "documented": true,
+  "check": [
+   "rotat",
+   "grace",
+   "key_revoked"
+  ],
+  "engineer_note": "Someone rotated the API key; the old key stopped working when its 24 hour grace period ended (401 key_revoked). Deploy the new key everywhere, including background workers and cron jobs."
+ },
+ "auth-clock-skew": {
+  "title": "HMAC signature_expired from server clock drift",
+  "documented": true,
+  "check": [
+   "300 seconds",
+   "clock",
+   "ntp",
+   "signature_expired"
+  ],
+  "engineer_note": "Signed requests are rejected when the timestamp is more than 300 seconds off our clock. The failing servers have clock drift: enable NTP (timedatectl set-ntp true) or compute an offset from our Date header."
+ },
+ "webhook-raw-body": {
+  "title": "Webhook signature fails because body is parsed before HMAC",
+  "documented": true,
+  "check": [
+   "raw request bytes",
+   "express.raw",
+   "raw_body",
+   "re-serialis"
+  ],
+  "engineer_note": "Your framework parses and re-serialises the JSON before you compute the HMAC, so the bytes differ from what we signed. Compute the signature over the raw request bytes (express.raw, request.get_data(), request.body)."
+ },
+ "rates-dim-weight": {
+  "title": "Label cost more than quote: dimensional weight",
+  "documented": true,
+  "check": [
+   "dimensional weight",
+   "billable weight",
+   "/ 5000"
+  ],
+  "engineer_note": "The carrier billed dimensional weight (L x W x H cm / 5000) because the box is large; the quote assumed actual weight since no dimensions were sent. Always send length, width and height when quoting."
+ },
+ "ratelimit-429": {
+  "title": "429 rate_limited during bulk runs: use Retry-After / batches",
+  "documented": true,
+  "check": [
+   "retry-after",
+   "/v2/batches",
+   "20 requests per second"
+  ],
+  "engineer_note": "Live accounts are limited to 20 requests per second. Honour the Retry-After header with backoff, or create labels in bulk with POST /v2/batches (up to 500 shipments per batch)."
+ },
+ "po-box": {
+  "title": "UPS/FedEx cannot deliver to P.O. boxes",
+  "documented": true,
+  "check": [
+   "p.o. box",
+   "po_box_not_supported"
+  ],
+  "engineer_note": "UPS and FedEx do not deliver to P.O. boxes (422 po_box_not_supported). Ship with USPS or ask the customer for a street address."
+ },
+ "eu-ioss": {
+  "title": "EU parcels refused: missing IOSS number",
+  "documented": true,
+  "check": [
+   "ioss"
+  ],
+  "engineer_note": "For EU B2C parcels under EUR 150, pass your IOSS number in customs.ioss_number; without it the recipient is asked to pay VAT on delivery and often refuses the parcel."
+ },
+ "void-window": {
+  "title": "UPS/FedEx labels only voidable within 24 hours",
+  "documented": true,
+  "check": [
+   "24 hours",
+   "void"
+  ],
+  "engineer_note": "UPS and FedEx labels can only be voided within 24 hours of creation (USPS: 30 days). Contact the carrier for older unused FedEx labels."
+ },
+ "zebra-dpi": {
+  "title": "Blank labels on 300 dpi Zebra printers",
+  "documented": false,
+  "check": [
+   "203"
+  ],
+  "engineer_note": "Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD420/ZD620 units set to 300 dpi print a blank or tiny label. Fix: pass label_dpi=300 when creating ZPL labels (supported since API 2026-09), or switch the printer back to 203 dpi in the driver. PDF labels are not affected."
+ },
+ "eu-webhook-ips": {
+  "title": "EU-region webhooks blocked by firewall (separate IP list)",
+  "documented": false,
+  "check": [
+   "region=eu"
+  ],
+  "engineer_note": "Root cause: accounts in the EU data region (created after Oct 2026) receive webhooks from the Frankfurt cluster, whose IPs are NOT in the default list. Fix: allowlist the ranges from https://api.parcelly.io/ips?region=eu in addition to the US list, then use Resend in the dashboard to replay missed events."
+ },
+ "shopify-dup-labels": {
+  "title": "Shopify app buys duplicate labels when orders are edited",
+  "documented": false,
+  "check": [
+   "3.2.1",
+   "auto-buy"
+  ],
+  "engineer_note": "Root cause: bug in the Parcelly Shopify app v3.2.0 - editing an order fires orders/updated and the app buys a second label. Fix: upgrade the app to v3.2.1 (or turn off 'Auto-buy on order update' in app settings) and void the duplicate labels; UPS/FedEx duplicates must be voided within 24 hours."
+ },
+ "tracking-csv-utc": {
+  "title": "Tracking CSV export shows UTC times",
+  "documented": false,
+  "check": [
+   "export_timezone"
+  ],
+  "engineer_note": "Root cause: since the November 2026 reports release, tracking CSV exports are written in UTC by default. Fix: set export_timezone in Dashboard > Reports > Settings (or pass ?export_timezone=Europe/Berlin to the export URL); existing exports must be regenerated."
+ }
+}
