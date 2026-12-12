@@ -4,7 +4,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Northwind Tea",
-  "fix": "webhook-raw-body",
   "text": "Our webhook endpoint (Node/Express) rejects every Parcelly event with 'signature mismatch'. We copied the whsec secret correctly. What are we doing wrong?",
   "synthetic": true
  },
@@ -13,7 +12,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Bluebird Books",
-  "fix": "zebra-dpi",
   "text": "Since we replaced our printers with new Zebra ZD620 (300dpi) the shipping labels come out completely blank. Old printers were fine. Same ZPL code.",
   "synthetic": true
  },
@@ -22,7 +20,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Kettle & Co",
-  "fix": "rates-dim-weight",
   "text": "The quote said $8.40 but a week later we got an adjustment and the label actually cost $19. Why is the price different from the quote?",
   "synthetic": true
  },
@@ -31,7 +28,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Lumen Lamps",
-  "fix": "auth-env-mismatch",
   "text": "We just went live and now every call returns 401 invalid_api_key with detail 'key environment mismatch'. It worked yesterday in testing.",
   "synthetic": true
  },
@@ -40,7 +36,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Pine Outfitters",
-  "fix": "shopify-dup-labels",
   "text": "The Parcelly Shopify app bought two labels for the same order after our staff changed the shipping address on the order. We were charged twice.",
   "synthetic": true
  },
@@ -49,7 +44,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Harbor Coffee",
-  "fix": "eu-webhook-ips",
   "text": "We are a German shop on your new EU region. Our firewall is allowlisting the IPs from api.parcelly.io/ips but we receive no webhooks at all, deliveries show failed in the dashboard.",
   "synthetic": true
  },
@@ -58,7 +52,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Atlas Gear",
-  "fix": "ratelimit-429",
   "text": "During our 5pm fulfilment run we create ~3000 labels in a loop and start getting 429 rate_limited errors half way through. How do we avoid this?",
   "synthetic": true
  },
@@ -67,7 +60,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Fjord Knits",
-  "fix": "zebra-dpi",
   "text": "Labels print blank on our Zebra GK420d after IT changed it to 300 dpi. Is your ZPL broken?",
   "synthetic": true
  },
@@ -76,7 +68,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Cedar Candles",
-  "fix": "po-box",
   "text": "Trying to buy a UPS label to a customer address 'PO Box 1182, Austin TX' and get 422 po_box_not_supported. What can we do?",
   "synthetic": true
  },
@@ -85,7 +76,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Maple Pet Supply",
-  "fix": "webhook-raw-body",
   "text": "Django app: verifying Parcelly-Signature always fails even though we use the right signing secret. We json.loads the body then compute the HMAC.",
   "synthetic": true
  },
@@ -94,7 +84,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Orbit Toys",
-  "fix": "auth-key-rotated",
   "text": "All API calls started failing with 401 key_revoked this morning. Nobody changed code. A colleague was in the dashboard two days ago.",
   "synthetic": true
  },
@@ -103,7 +92,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Saffron Spices",
-  "fix": "shopify-dup-labels",
   "text": "Shopify plugin created a second shipping label when we edited the order line items. How do we stop duplicates and get our money back?",
   "synthetic": true
  },
@@ -112,7 +100,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Sierra Bikes",
-  "fix": "ratelimit-429",
   "text": "Our nightly script that buys labels for all open orders gets throttled with HTTP 429 after a few hundred requests. What's the recommended way to bulk-create?",
   "synthetic": true
  },
@@ -121,7 +108,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Linden Bakery",
-  "fix": "tracking-csv-utc",
   "text": "The tracking CSV export shows every scan time shifted by one hour compared with the dashboard. Our ops team in Berlin is confused, did something change in exports?",
   "synthetic": true
  },
@@ -130,7 +116,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Comet Cables",
-  "fix": "auth-env-mismatch",
   "text": "Moved from staging to production today; API now answers 401 invalid_api_key 'key environment mismatch' for every request. Our key starts with pk_test.",
   "synthetic": true
  },
@@ -139,7 +124,6 @@
   "day": 1,
   "channel": "email",
   "customer": "Willow Prints",
-  "fix": "void-window",
   "text": "Cannot void a UPS label created on Monday, it was never used. The void endpoint returns an error. Why?",
   "synthetic": true
  },
@@ -148,7 +132,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Quill Paper",
-  "fix": "zebra-dpi",
   "text": "hi, new zebra 300 dpi printer = blank labels?? pdf works but zpl is empty",
   "synthetic": true
  },
@@ -157,7 +140,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Granite Tools",
-  "fix": "eu-webhook-ips",
   "text": "EU account here (Netherlands). Webhook deliveries all failing, we only allowlisted the addresses on the ips page. Is there another list?",
   "synthetic": true
  },
@@ -166,7 +148,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Velvet Socks",
-  "fix": "eu-ioss",
   "text": "Lots of our parcels to France and Italy are refused by customers who were asked to pay VAT at the door. Orders are under 150 EUR.",
   "synthetic": true
  },
@@ -175,7 +156,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Nimbus Drones",
-  "fix": "auth-clock-skew",
   "text": "We use signed requests and get 401 signature_expired on some servers but not others. Same code deployed everywhere.",
   "synthetic": true
  },
@@ -184,7 +164,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Birch Furniture",
-  "fix": "rates-dim-weight",
   "text": "Why did UPS bill us much more than the Parcelly quote for a big but light box (cushions)?",
   "synthetic": true
  },
@@ -193,7 +172,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Coral Swim",
-  "fix": "shopify-dup-labels",
   "text": "shopify app made duplicate labels again after order edit, is there a fix?",
   "synthetic": true
  },
@@ -202,7 +180,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Juniper Wine",
-  "fix": "void-window",
   "text": "We tried to void a FedEx label we created 2 days ago and the API refuses. The USPS ones void fine.",
   "synthetic": true
  },
@@ -211,7 +188,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Echo Audio",
-  "fix": "webhook-raw-body",
   "text": "Flask webhook handler: signature verification fails, we use request.json to get the payload before checking the HMAC.",
   "synthetic": true
  },
@@ -220,7 +196,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Tundra Boots",
-  "fix": "zebra-dpi",
   "text": "Our warehouse ZD420 prints empty labels since the printer was reconfigured to 300dpi. Any workaround?",
   "synthetic": true
  },
@@ -229,7 +204,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Prism Glass",
-  "fix": "eu-webhook-ips",
   "text": "Firewall blocks your webhooks for our Frankfurt-region account, which IP ranges should we allow?",
   "synthetic": true
  },
@@ -238,7 +212,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Aurora Lights",
-  "fix": "tracking-csv-utc",
   "text": "why are the timestamps in my tracking export csv off by an hour since last month? dashboard shows local time",
   "synthetic": true
  },
@@ -247,7 +220,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Pebble Ceramics",
-  "fix": "rates-dim-weight",
   "text": "Got a carrier adjustment on the invoice for a parcel, billed weight was way higher than actual weight. We didn't send box dimensions in the quote.",
   "synthetic": true
  },
@@ -256,7 +228,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Falcon Optics",
-  "fix": "po-box",
   "text": "FedEx label to a P.O. box fails with po_box_not_supported, customer insists on the box. options?",
   "synthetic": true
  },
@@ -265,7 +236,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Meadow Honey",
-  "fix": "auth-key-rotated",
   "text": "Since this morning every request returns 401 key_revoked. Our admin regenerated the API key in the dashboard yesterday but only updated the web app.",
   "synthetic": true
  },
@@ -274,7 +244,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Lagoon Surf",
-  "fix": "eu-ioss",
   "text": "Customers in Spain refuse our parcels because DHL asks them for import VAT. Orders are small, under 100 EUR. What are we missing in the customs data?",
   "synthetic": true
  },
@@ -283,7 +252,6 @@
   "day": 2,
   "channel": "chat",
   "customer": "Rocket Snacks",
-  "fix": "ratelimit-429",
   "text": "getting rate_limited 429 when we print 2000 labels at end of day, what's the limit and how to batch?",
   "synthetic": true
  }

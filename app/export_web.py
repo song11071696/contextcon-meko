@@ -1,21 +1,30 @@
-"""Copy the recorded run + judge trace into ../web/data so the static UI can load them (no server needed)."""
-import json, os, sys
-from judge_trace import build
-from nevertwice import scrub, SENSITIVE_KEYS, relabel
+"""Copy a recorded run + judge trace into ../web/data so the static UI can load them (no server needed).
+
+    python app/export_web.py [app/runs/run-<id>.json]
+Metrics are (re)derived by eval/metrics.py: rubric grades, hand-off polling split, measured vs modelled labels.
+"""
+import json, os, sys, glob
 HERE = os.path.dirname(os.path.abspath(__file__))
-src = sys.argv[1] if len(sys.argv) > 1 else sorted(__import__("glob").glob(os.path.join(HERE, "runs", "run-*.json")))[-1]
-run = relabel(json.load(open(src)))  # measured vs modelled metrics, derived from the run itself
-fixes = json.load(open(os.path.join(HERE, "data", "fixes.json")))
-run["fixes_title"] = {k: v["title"] for k, v in fixes.items()}
-run["fixes_documented"] = {k: v["documented"] for k, v in fixes.items()}
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(ROOT, "eval"))
+from judge_trace import build
+from nevertwice import scrub
+from metrics import relabel
+from grader import ORACLE
+
+src = sys.argv[1] if len(sys.argv) > 1 else sorted(glob.glob(os.path.join(HERE, "runs", "run-*.json")))[-1]
+run = relabel(json.load(open(src)))
+run["fixes_title"] = {k: v["title"] for k, v in ORACLE.items()}
+run["fixes_documented"] = {k: v["documented"] for k, v in ORACLE.items()}
 run["synthetic_data"] = True
 run = scrub(run)
-out = os.path.join(os.path.dirname(HERE), "web", "data")
+out = os.path.join(ROOT, "web", "data")
 os.makedirs(out, exist_ok=True)
+trace = build(run)
 json.dump(run, open(os.path.join(out, "run.json"), "w"), ensure_ascii=False)
-json.dump(build(run), open(os.path.join(out, "trace.json"), "w"), ensure_ascii=False, indent=1)
+json.dump(trace, open(os.path.join(out, "trace.json"), "w"), ensure_ascii=False, indent=1)
 # also as JS so index.html works straight from file:// (browsers block fetch() of local files)
 open(os.path.join(out, "run.js"), "w").write("window.RUN=" + json.dumps(run, ensure_ascii=False) + ";")
-json.dump(build(run), open(os.path.join(os.path.dirname(HERE), "evidence", "judge_trace.json"), "w"), ensure_ascii=False, indent=1)
-open(os.path.join(out, "trace.js"), "w").write("window.TRACE=" + json.dumps(build(run), ensure_ascii=False) + ";")
-print("wrote", out, os.path.getsize(os.path.join(out, "run.json")), "bytes")
+open(os.path.join(out, "trace.js"), "w").write("window.TRACE=" + json.dumps(trace, ensure_ascii=False) + ";")
+json.dump(trace, open(os.path.join(ROOT, "evidence", "judge_trace.json"), "w"), ensure_ascii=False, indent=1)
+print("wrote", out, os.path.getsize(os.path.join(out, "run.json")), "bytes from", os.path.relpath(src, ROOT))

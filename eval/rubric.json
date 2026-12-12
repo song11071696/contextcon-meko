@@ -1,0 +1,45 @@
+{
+ "_note": "INDEPENDENT GRADING RUBRIC. A reply is correct for an issue only if EVERY required fact group matches the reply body (each group = alternative case-insensitive regexes; any one alternative satisfies the group). Labels (fix ids) are never consulted. Written from the synthetic product facts (engineer notes + docs) by the author on 2026-12-12 before the fix-round-2 run; it is independent of the pipeline code (the pipeline never reads eval/), not of the author.",
+ "issues": {
+  "auth-env-mismatch": {"facts": [
+    {"fact": "cause: test key sent to the live host (or the reverse)", "any": ["pk_test", "test key"]},
+    {"fact": "fix: live key on api.parcelly.io or test key on sandbox", "any": ["pk_live", "live key", "sandbox\\.parcelly"]}]},
+  "auth-key-rotated": {"facts": [
+    {"fact": "cause: the API key was rotated", "any": ["rotat"]},
+    {"fact": "the old key died after the 24 hour grace period", "any": ["24.?hour", "grace"]},
+    {"fact": "fix: deploy the new key everywhere", "any": ["deploy the new key", "new key everywhere", "deploy .{0,20}new key", "use the new key"]}]},
+  "auth-clock-skew": {"facts": [
+    {"fact": "requests more than 300 s off are rejected", "any": ["300 ?s", "300 seconds", "five minutes"]},
+    {"fact": "fix: sync the clock (NTP) or compute an offset from the Date header", "any": ["ntp", "set-ntp", "date. header", "date header", "offset"]}]},
+  "webhook-raw-body": {"facts": [
+    {"fact": "cause: body parsed / re-serialised before the HMAC", "any": ["pars", "re-?seriali[sz]"]},
+    {"fact": "fix: HMAC over the raw request bytes", "any": ["raw request bytes", "raw body", "raw_body", "express\\.raw", "get_data", "request\\.body"]}]},
+  "rates-dim-weight": {"facts": [
+    {"fact": "cause: carrier billed dimensional weight", "any": ["dimensional weight"]},
+    {"fact": "fix: send length/width/height (dimensions) with the quote", "any": ["length", "dimensions"]}]},
+  "ratelimit-429": {"facts": [
+    {"fact": "limit: 20 requests per second (live)", "any": ["20 requests per second", "20 req"]},
+    {"fact": "fix: honour Retry-After / back off, or batch via /v2/batches", "any": ["retry-after", "/v2/batches", "backoff"]}]},
+  "po-box": {"facts": [
+    {"fact": "cause: UPS/FedEx do not deliver to P.O. boxes", "any": ["p\\.?\\s?o\\.? box"]},
+    {"fact": "fix: ship with USPS or get a street address", "any": ["usps", "street address"]}]},
+  "eu-ioss": {"facts": [
+    {"fact": "fix: pass the merchant's IOSS number", "any": ["ioss"]},
+    {"fact": "cause: recipient asked to pay VAT on delivery", "any": ["vat"]}]},
+  "void-window": {"facts": [
+    {"fact": "UPS/FedEx labels can only be voided within 24 hours", "any": ["24 hours", "24h", "24-hour"]},
+    {"fact": "names the carriers the window applies to", "any": ["ups", "fedex"]}]},
+  "zebra-dpi": {"facts": [
+    {"fact": "cause: ZPL rendered at 203 dpi, printer set to 300 dpi", "any": ["203"]},
+    {"fact": "fix: pass label_dpi=300 or set the printer back to 203 dpi", "any": ["label_dpi", "back to 203"]}]},
+  "eu-webhook-ips": {"facts": [
+    {"fact": "cause/fix: EU-region webhooks come from separate (Frankfurt) ranges listed at ?region=eu", "any": ["region=eu"]},
+    {"fact": "fix: allowlist those ranges", "any": ["allowlist", "allow-list", "whitelist"]}]},
+  "shopify-dup-labels": {"facts": [
+    {"fact": "cause: bug in the Shopify app on order edit/update", "any": ["bug", "orders/updated"]},
+    {"fact": "fix: upgrade to v3.2.1 or turn off auto-buy on order update", "any": ["3\\.2\\.1", "auto-buy"]}]},
+  "tracking-csv-utc": {"facts": [
+    {"fact": "cause: exports are written in UTC", "any": ["utc"]},
+    {"fact": "fix: set export_timezone", "any": ["export_timezone"]}]}
+ }
+}

@@ -1,10 +1,14 @@
 """Real Meko integration test. Writes a scrubbed evidence log (tool, ids, timestamps; no key, no account ids).
 
-    MEKO_API_KEY=... python tests/integration_meko.py      # uses the datapack in app/state.json
+    MEKO_API_KEY=... python tests/integration_meko.py      # uses the datapack + namespace in app/state.json
 
+ORDER: run it AFTER a full harness run (python eval/harness.py run --fresh --until-done) on the same datapack: it checks
+that the run's promoted learnings are in shared knowledge and that a live ask reuses one (namespace from app/state.json).
+KEY: MEKO_API_KEY must be set. Only if an outbound gateway injects the Authorization header for you, opt in explicitly
+with ALLOW_KEYLESS=1 (never the default).
 Spends roughly: 3 searches, 1 memory add, 2 conversation turns (+ one live ticket: ~2 searches, 1-2 turns).
 """
-import base64, datetime, json, os, sys, threading, time, urllib.request
+import base64, datetime, json, os, subprocess, sys, threading, time, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "app"))
 from meko import Meko
@@ -15,7 +19,18 @@ LOG = os.path.join(ROOT, "evidence", f"integration-{stamp}.jsonl")
 os.makedirs(os.path.dirname(LOG), exist_ok=True)
 rec = Recorder()
 m = Meko(log=rec)
-dp = os.environ.get("MEKO_DATAPACK_ID") or load_state()["datapack_id"]
+if not os.environ.get("MEKO_API_KEY") and os.environ.get("ALLOW_KEYLESS") != "1":
+    sys.exit("set MEKO_API_KEY (or ALLOW_KEYLESS=1 if a gateway injects the key on the wire)")
+state = load_state()
+dp = os.environ.get("MEKO_DATAPACK_ID") or state["datapack_id"]
+NS = os.environ.get("NEVERTWICE_NS") or state.get("namespace")
+if not NS:
+    sys.exit("no learnings namespace in app/state.json: run `python eval/harness.py run --fresh --until-done` first")
+try:
+    COMMIT = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip() or None
+except OSError:
+    COMMIT = None
+print("code commit", COMMIT, "namespace", NS)
 AG = "nevertwice:itest"
 checks = []
 
@@ -42,9 +57,10 @@ found = any(r.get("id") == mid for r in (ms.get("results") or []))
 check("memory_search finds it (cross-agent store)", found)
 cs = call("context_search", query="zebra 300 dpi printer prints blank labels", conversation_id=cid, agent_id=AG, limit=3)
 check("context_search returns buckets + match_quality", "results" in cs and "match_quality" in cs, cs.get("match_quality", ""))
-ks = call("knowledgebase_search", query="zebra 300 dpi printer prints blank labels", conversation_id=cid, agent_id=AG, limit=3)
+ks = call("knowledgebase_search", query="zebra 300 dpi printer prints blank labels", conversation_id=cid, agent_id=AG, limit=8)
 shared = [k for k in ks.get("results") or [] if (k.get("metadata_filters") or {}).get("source") == "memory"]
-check("promoted (shared) learning is in the knowledge base", bool(shared), f"{len(shared)} shared hits")
+mine = [k for k in shared if f"[ns:{NS}]" in k.get("chunk_text", "")]
+check("this run's promoted (shared) learning is in the knowledge base", bool(mine), f"{len(mine)} of {len(shared)} shared hits carry ns {NS}")
 body = f"# itest {stamp}\nsynthetic artifact\n".encode()
 ap = call("artifact_put", filename=f"itest-{stamp}.md", content_base64=base64.b64encode(body).decode(), content_type="text/markdown", conversation_id=cid, agent_id=AG)
 h = ap.get("content_hash") or ap.get("hash")
@@ -66,7 +82,6 @@ dd = call("datapack_describe", datapack_id=dp, include_status=True, conversation
 check("datapack has collective (promoted) memories", (dd.get("collective_memory_count") or 0) > 0, f"collective={dd.get('collective_memory_count')} kb_files={dd.get('knowledge_base_file_count')}")
 
 # end-to-end: a repeat issue through the real pipeline, via the preview server's HTTP API
-os.environ.setdefault("ALLOW_KEYLESS", "1")  # in this sandbox the key is injected on the wire; normally MEKO_API_KEY is set
 import server
 srv = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -77,8 +92,8 @@ check("server /api/health live", health.get("live") is True)
 req = urllib.request.Request(f"http://127.0.0.1:{port}/api/ask", data=json.dumps({"text": "our ZD420 was switched to 300 dpi and now ZPL labels print blank", "channel": "chat"}).encode(),
                              headers={"Content-Type": "application/json"})
 t0 = time.time(); resp = json.loads(local.open(req, timeout=120).read()); dt = time.time() - t0
-check("live ask reuses the shared fix (no Tier-2, no human)", resp.get("route") == "reuse" and not resp.get("human"),
-      f"route={resp.get('route')} via={resp.get('via')} fix={resp.get('fix_used')} {dt:.1f}s steps={resp.get('steps')}")
+check("live ask reuses this run's fix (no Tier-2, no human)", resp.get("route") == "reuse" and not resp.get("human"),
+      f"route={resp.get('route')} via={resp.get('via')} fix={resp.get('fix_used')} {dt:.1f}s steps={resp.get('steps')} wall_ms={resp.get('wall_ms')}")
 srv.shutdown()
 blob = json.dumps(resp)
 check("live response carries no key or account id", "mko_tkn" not in blob and not any(s in blob for s in rec.secrets))
@@ -95,6 +110,7 @@ with open(LOG, "w") as f:
         f.write(json.dumps({k: e[k] for k in ("seq", "ts", "tool", "ms", "agent", "ids", "args", "result")}, ensure_ascii=False) + "\n")
     for e in resp.get("events", []):
         f.write(json.dumps({"live_ask": True, **{k: e[k] for k in ("seq", "ts", "tool", "ms", "agent", "ids", "args", "result")}}, ensure_ascii=False) + "\n")
-    f.write(json.dumps({"summary": {"passed": sum(c["ok"] for c in checks), "total": len(checks), "checks": checks, "datapack": dp}}) + "\n")
+    f.write(json.dumps({"summary": {"passed": sum(c["ok"] for c in checks), "total": len(checks), "checks": checks, "datapack": dp,
+                                    "namespace": NS, "code_commit": COMMIT}}) + "\n")
 print(f"{sum(c['ok'] for c in checks)}/{len(checks)} checks passed; log: {os.path.relpath(LOG, ROOT)}")
 sys.exit(0 if all(c["ok"] for c in checks) else 1)

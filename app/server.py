@@ -27,8 +27,17 @@ def datapack_id():
     return json.load(open(p))["datapack_id"] if os.path.exists(p) else None
 
 
+def namespace():
+    """Learnings namespace to reuse (the latest harness run, from app/state.json), or None = any."""
+    if os.environ.get("NEVERTWICE_NS"):
+        return os.environ["NEVERTWICE_NS"]
+    p = os.path.join(HERE, "state.json")
+    return json.load(open(p)).get("namespace") if os.path.exists(p) else None
+
+
 def live_enabled():
-    # the key may come from MEKO_API_KEY, or be injected by an outbound gateway (ALLOW_KEYLESS=1)
+    # The key normally comes from MEKO_API_KEY. ALLOW_KEYLESS=1 is an explicit opt-in for setups where an outbound
+    # gateway injects the Authorization header on the wire (never the default).
     return bool(datapack_id()) and (bool(os.environ.get("MEKO_API_KEY")) or os.environ.get("ALLOW_KEYLESS") == "1")
 
 
@@ -72,10 +81,10 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(400, {"error": "describe the issue in at least 10 characters"})
             from nevertwice import Desk
             import datetime
-            desk = Desk(datapack_id())
+            desk = Desk(datapack_id(), ns=namespace())   # no oracle: unknown issues are queued for a person
             t = {"id": "LIVE-" + datetime.datetime.now().strftime("%H%M%S"), "channel": channel, "customer": "there", "text": text}
             out = desk.handle(t, "nevertwice:triage-" + channel)
-            keep = ("id", "route", "via", "answer", "fix_used", "reuse_score", "reused_from", "wall_ms", "steps", "prompt_tokens",
+            keep = ("id", "route", "via", "answer", "fix_used", "reuse_score", "reused_from", "reused_learning_ticket", "wall_ms", "meko_ms", "steps", "prompt_tokens",
                     "human", "meko_match_quality", "kb_chunks")
             return self._json(200, {**{k: out.get(k) for k in keep}, "events": desk.rec.events})
         except Exception as e:  # do not leak internals

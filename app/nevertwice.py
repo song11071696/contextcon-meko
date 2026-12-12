@@ -8,20 +8,26 @@ Agents (each a distinct Meko agent_id, all on ONE datapack):
   nevertwice:curator       Librarian: promotes verified learnings to shared knowledge,
                            runs Meko's self-learning loop (status -> verify)
 
+This module is the PIPELINE only. It never reads ground truth: tickets reach it as
+{id, day, channel, customer, text}; the human engineer and the re-opening customer are callbacks
+supplied by whoever runs it (the evaluation harness in eval/harness.py plugs in a labelled ORACLE).
+
 Usage:
-  python nevertwice.py setup            # create datapack + upload knowledge base
-  python nevertwice.py run              # replay the ticket stream, write runs/<id>.json
-  python nevertwice.py ask "question"   # one live ticket through the same pipeline
+  python app/nevertwice.py setup NAME     # create datapack + upload knowledge base
+  python eval/harness.py run --fresh --until-done   # replay the 32 synthetic tickets (harness), write app/runs/<id>.json
+  python app/nevertwice.py ask "question" # one live ticket through the same pipeline (no oracle)
 """
 import base64, datetime, hashlib, json, os, re, sys, time, glob
-import tiktoken
 from meko import Meko, MekoError, upload_kb_file
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 STATE_FILE = os.path.join(HERE, "state.json")
 RUNS = os.path.join(HERE, "runs")
-ENC = tiktoken.get_encoding("cl100k_base")
+# Prompt-size ESTIMATES use tiktoken cl100k_base. tiktoken downloads that encoding (~1.7 MB) on first use and caches it
+# (TIKTOKEN_CACHE_DIR). Offline, or with NEVERTWICE_TOKENIZER=approx (unit tests), a regex approximation is used instead.
+_ENC = None
+TOKENIZER = "cl100k_base"
 
 REUSE_MEMORY_MIN = float(os.environ.get("REUSE_MEMORY_MIN", "0.60"))   # mem0 raw cosine
 REUSE_SHARED_MIN = float(os.environ.get("REUSE_SHARED_MIN", "0.80"))   # KB rerank score
@@ -35,7 +41,17 @@ SYSTEM_REUSE = ("You are a Parcelly support agent. A verified resolution for thi
 
 
 def ntok(s):
-    return len(ENC.encode(s or ""))
+    global _ENC, TOKENIZER
+    if _ENC is None and os.environ.get("NEVERTWICE_TOKENIZER") != "approx" and TOKENIZER == "cl100k_base":
+        try:
+            import tiktoken
+            _ENC = tiktoken.get_encoding("cl100k_base")
+        except Exception:
+            TOKENIZER = "approx"
+    if _ENC is None:
+        TOKENIZER = "approx"
+        return len(re.findall(r"\w+|[^\w\s]", s or ""))
+    return len(_ENC.encode(s or ""))
 
 
 def load_state():
@@ -123,7 +139,8 @@ class Recorder:
 
 # ---------------------------------------------------------------- optional LLM
 def llm(system, user):
-    """OpenAI-compatible chat call if LLM_API_KEY is set; otherwise None (extractive mode)."""
+    """OpenAI-compatible chat call if LLM_API_KEY is set; otherwise None (extractive mode).
+    Returns (content, usage): usage is the provider's own token report (prompt/completion/total) and callers keep it."""
     key = os.environ.get("LLM_API_KEY")
     if not key:
         return None
@@ -159,95 +176,146 @@ def extractive_answer(ticket, chunk):
     return " ".join(s for _, _, s in best if s), section
 
 
+def slug(s):
+    return re.sub(r"[^a-z0-9]+", "-", (s or "").lower()).strip("-")[:48] or "unknown"
+
+
+def usage_tokens(u):
+    """Provider usage dict -> (input, output, total); None if the provider reported nothing."""
+    if not u:
+        return None
+    i = u.get("prompt_tokens", u.get("input_tokens"))
+    o = u.get("completion_tokens", u.get("output_tokens"))
+    t = u.get("total_tokens", (i or 0) + (o or 0) if i is not None or o is not None else None)
+    return (i, o, t) if (i is not None or o is not None) else None
+
+
+# Hand-off read: Tier-1's turn is written by Meko in the background (it became readable ~4.5-5.4 s after
+# conversation_add_message in run 20261212-075246). Fix round 2: in extraction mode the solver does its own work
+# first and reads the hand-off afterwards (the wait overlaps with real Meko calls); it then polls with a short
+# back-off instead of fixed 1.5 s sleeps. In LLM mode the hand-off goes into the prompt, so it is read first.
+HANDOFF_SLEEPS = tuple(float(x) for x in os.environ.get("HANDOFF_SLEEPS", "0.5,1.0,1.5,2.0").split(","))
+
+
 class Desk:
-    def __init__(self, datapack_id, rec=None):
+    """The support pipeline. Ground truth never enters it.
+
+    ns        learnings namespace: every learning this desk writes is tagged [ns:<ns>] (text + metadata) and, when ns is
+              set, only learnings with the same tag are reused. Lets a fresh run share a datapack with an older run's
+              learnings without reusing them.
+    engineer  callable(ticket_id, text) -> {"note", "fix_id", "title"} or None. The human engineer. In the harness this is
+              a SIMULATED ORACLE that knows the synthetic ticket's true issue; live, None (ticket is queued for a person).
+    customer  callable(ticket_id, answer) -> True/False/None. Whether the merchant accepts the reply. In the harness a
+              SIMULATED ORACLE backed by the grading rubric; live, None (no re-open simulation).
+    """
+    TICKET_FIELDS = ("id", "day", "channel", "customer", "text")
+
+    def __init__(self, datapack_id, rec=None, ns=None, engineer=None, customer=None):
         self.rec = rec or Recorder()
         self.m = Meko(log=self.rec)
         self.dp = datapack_id
-        self.fixes = json.load(open(os.path.join(DATA, "fixes.json")))
-        self.history = []        # for the naive baseline: everything seen so far
-        self.kb_full = "\n\n".join(open(p).read() for p in sorted(glob.glob(os.path.join(DATA, "kb", "*.md"))))
+        self.ns, self.engineer, self.customer = ns, engineer, customer
         self.reuse_counts = {}   # memory_id -> times reused
         self.memories = {}       # memory_id -> {fix, source, ticket, artifact}
+        self._llm = {"calls": 0, "usage": []}
 
     def call(self, agent, tool, **kw):
         self.rec.ctx["agent"] = agent
         kw.setdefault("datapack_id", self.dp)
         return self.m.call(tool, **kw)
 
+    def gen(self, system, user):
+        """Real LLM call (LLM mode only). Keeps the provider's usage (gen[1]) for track_token_usage."""
+        g = llm(system, user)
+        if g:
+            self._llm["calls"] += 1
+            self._llm["usage"].append(g[1] or {})
+        return g
+
+    def ns_ok(self, md=None, text=""):
+        if not self.ns:
+            return True
+        return (md or {}).get("ns") == self.ns or f"[ns:{self.ns}]" in (text or "")
+
     # ------------------------------------------------------------ triage
     def handle(self, t, triage_agent):
-        t0 = time.time(); ev0 = len(self.rec.events)
+        t = {k: t[k] for k in self.TICKET_FIELDS if k in t}  # whitelist: no label can reach the pipeline
+        t0 = time.time(); ev0 = len(self.rec.events); self._llm = {"calls": 0, "usage": []}
         out = self._handle(t, triage_agent)
         out["wall_ms"] = int((time.time() - t0) * 1000)
         evs = self.rec.events[ev0:]
         out["meko_calls"] = len(evs)
         out["meko_ms"] = sum(e["ms"] for e in evs)
         out["event_seq"] = [evs[0]["seq"], evs[-1]["seq"]] if evs else None
-        # MEASURED steps = Meko tool calls + human hand-offs (a human step is real work the timer does not capture).
-        # LLM calls are kept apart: in extraction mode (no LLM_API_KEY) no model is called, so `llm_calls` is the
-        # MODELLED number of calls the same pipeline would make in LLM mode, and `real_llm_calls` is 0.
+        out["handoff_sleep_ms"] = out.get("handoff_sleep_ms", 0)
+        out["other_ms"] = out["wall_ms"] - out["meko_ms"] - out["handoff_sleep_ms"]   # local work + network gaps
+        out["handoff_polls"] = out.get("handoff_polls", 0)
+        out["extra_polls"] = max(0, out["handoff_polls"] - 1)                           # conversation_get calls beyond one read
+        # MEASURED steps = Meko tool calls + human hand-offs. LLM calls are kept apart: `llm_calls` is the MODELLED number
+        # the pipeline would make in LLM mode, `real_llm_calls` the calls actually sent (0 in extraction mode).
         out["steps"] = out["measured_steps"] = len(evs) + (1 if out.get("human") else 0)
+        out["steps_excl_extra_polls"] = out["steps"] - out["extra_polls"]
         out["modelled_llm_calls"] = out.get("llm_calls", 0)
-        out["real_llm_calls"] = out.get("llm_calls", 0) if os.environ.get("LLM_API_KEY") else 0
+        out["real_llm_calls"] = self._llm["calls"]
+        out["real_llm_usage"] = self._llm["usage"]
+        out["tokenizer"] = TOKENIZER
         return out
 
     def _handle(self, t, triage_agent):
         self.rec.ctx["ticket"] = t["id"]
         out = {"id": t["id"], "day": t.get("day"), "channel": t.get("channel"), "customer": t.get("customer"),
-               "text": t["text"], "truth": t.get("fix"), "agent": triage_agent}
+               "text": t["text"], "agent": triage_agent, "ns": self.ns}
         conv = self.call(triage_agent, "conversation_create", agent_id=triage_agent,
-                         title=f"{t['id']} {t.get('customer','')}", metadata=json.dumps({"ticket": t["id"], "channel": t.get("channel")}))
+                         title=f"{t['id']} {t.get('customer','')}", metadata=json.dumps({"ticket": t["id"], "channel": t.get("channel"), "ns": self.ns}))
         cid = conv["id"]
         out["conversation_id"] = cid
         cs = self.call(triage_agent, "context_search", query=t["text"], conversation_id=cid, agent_id=triage_agent, limit=3,
                        prompt=t["text"])
         res = cs.get("results", {}) or {}
-        mem = [x for x in (res.get("memory") or []) if (x.get("metadata") or {}).get("kind") == "resolution"]
+        mem_all = [x for x in (res.get("memory") or []) if (x.get("metadata") or {}).get("kind") == "resolution"]
+        mem = [x for x in mem_all if self.ns_ok(x.get("metadata"), x.get("memory"))]
+        sc = lambda x: x.get("raw_similarity_score") or x.get("score") or 0
+        foreign = [{"via": "memory", "id": x.get("id"), "score": round(sc(x), 3)} for x in mem_all if x not in mem and sc(x) >= REUSE_MEMORY_MIN]
         kb = res.get("knowledge_base") or []
         out["meko_match_quality"] = cs.get("match_quality")
         out["meko_token_savings"] = cs.get("token_savings")
         out["kb_chunks"] = [{"text": k["chunk_text"], "rerank": k.get("rerank_score"), "source": (k.get("metadata_filters") or {}).get("source", "document")} for k in kb]
-        best_mem = max(mem, key=lambda x: x.get("raw_similarity_score") or x.get("score") or 0, default=None)
+        best_mem = max(mem, key=sc, default=None)
         hit = None
-        if best_mem and (best_mem.get("raw_similarity_score") or best_mem.get("score") or 0) >= REUSE_MEMORY_MIN:
+        if best_mem and sc(best_mem) >= REUSE_MEMORY_MIN:
             md = best_mem.get("metadata") or {}
             hit = {"via": "memory", "memory_id": best_mem["id"], "text": best_mem["memory"], "fix": md.get("fix_id"),
-                   "score": round(best_mem.get("raw_similarity_score") or best_mem.get("score"), 3),
-                   "artifact": md.get("artifact_hash"), "author": best_mem.get("agent_id")}
+                   "score": round(sc(best_mem), 3), "artifact": md.get("artifact_hash"), "author": best_mem.get("agent_id")}
         if not hit:
-            # promoted (team-shared) learnings live in the knowledge base with source=memory
-            sk = self.call(triage_agent, "knowledgebase_search", query=t["text"], conversation_id=cid, agent_id=triage_agent, limit=3)
+            # promoted (team-shared) learnings live in the knowledge base with source=memory. With a namespace, older runs'
+            # identical learnings compete for the same slots, so the shared search looks a little deeper (limit 8 vs 3).
+            sk = self.call(triage_agent, "knowledgebase_search", query=t["text"], conversation_id=cid, agent_id=triage_agent,
+                           limit=8 if self.ns else 3)
             for k in (sk.get("results") or []):
                 mf = k.get("metadata_filters") or {}
                 if mf.get("source") == "memory" and (k.get("rerank_score") or 0) >= REUSE_SHARED_MIN:
-                    m = re.search(r"\[fix:([a-z0-9-]+)\]", k["chunk_text"])
+                    if not self.ns_ok(None, k["chunk_text"]):
+                        foreign.append({"via": "shared", "id": mf.get("memory_id"), "score": round(k.get("rerank_score"), 3)})
+                        continue
+                    m = re.search(r"\[fix:([a-z0-9:-]+)\]", k["chunk_text"])
                     a = re.search(r"\[artifact:([0-9a-f]{64})\]", k["chunk_text"])
                     hit = {"via": "shared", "memory_id": mf.get("memory_id"), "text": k["chunk_text"], "fix": m.group(1) if m else None,
                            "score": round(k.get("rerank_score"), 3), "artifact": a.group(1) if a else None, "author": mf.get("agent_id")}
                     break
             if not out["kb_chunks"]:
                 out["kb_chunks"] = [{"text": k["chunk_text"], "rerank": k.get("rerank_score"), "source": (k.get("metadata_filters") or {}).get("source", "document")}
-                                    for k in (sk.get("results") or []) if (k.get("metadata_filters") or {}).get("source") != "memory"]
+                                    for k in (sk.get("results") or []) if (k.get("metadata_filters") or {}).get("source") != "memory"][:3]
+        out["foreign_ns_candidates"] = foreign   # older-run learnings that scored above a reuse threshold but were refused
         if hit:
             out.update(self.reuse(t, triage_agent, cid, hit))
         else:
             out.update(self.escalate(t, triage_agent, cid, out["kb_chunks"]))
-        out["correct"] = self.check(out)
-        out["first_contact_correct"] = out["correct"]
-        if out["correct"] is False:
+        out["first_answer"] = out["answer"]
+        accepted = self.customer(t["id"], out["answer"]) if self.customer else None
+        out["customer_accepted_first"] = accepted
+        if accepted is False:
             out.update(self.reopen(t, triage_agent, cid, out))
-            out["correct"] = self.check(out)
-        self.history.append(f"Ticket {t['id']}: {t['text']}\nResolution: {out['answer']}")
         return out
-
-    def check(self, out):
-        if not out.get("truth"):
-            return None
-        if out.get("fix_used"):
-            return out["fix_used"] == out["truth"]
-        checks = self.fixes[out["truth"]]["check"]
-        return any(c.lower() in out["answer"].lower() for c in checks)
 
     def reuse(self, t, agent, cid, hit):
         extra = {}
@@ -258,24 +326,45 @@ class Desk:
                     extra["artifact_bytes"] = len(base64.b64decode(art["content_base64"]))
             except MekoError as e:
                 extra["artifact_error"] = str(e)[:200]
-        resolution = re.sub(r"\[(fix|artifact|source|ticket):[^\]]*\]\s*", "", hit["text"]).strip()
+        src_ticket = re.search(r"\[ticket:([^\]]+)\]", hit["text"])
+        resolution = re.sub(r"\[(fix|artifact|source|ticket|ns):[^\]]*\]\s*", "", hit["text"]).strip()
         # never echo another customer's ticket text: keep only the resolution part of the learning
         if "Resolution:" in resolution:
             resolution = resolution.split("Resolution:", 1)[1].strip()
         prompt = f"{SYSTEM_REUSE}\n\nVerified resolution:\n{resolution}\n\nTicket:\n{t['text']}"
-        gen = llm(SYSTEM_REUSE, prompt.split("\n\n", 1)[1])
-        answer = gen[0] if gen else f"Hi {t.get('customer','there')}, we've seen this before. {resolution}"
+        g = self.gen(SYSTEM_REUSE, prompt.split("\n\n", 1)[1])
+        answer = g[0] if g else f"Hi {t.get('customer','there')}, we've seen this before. {resolution}"
         plan = ["Search shared context for this symptom", f"Reuse verified resolution {hit['fix']} ({hit['via']}, score {hit['score']})",
                 "Reply without escalating to Tier-2"]
         msg = self.call(agent, "conversation_add_message", conversation_id=cid, agent_id=agent, input=t["text"], output=answer,
                         reasoning=f"A {hit['via']} learning written by {hit.get('author')} matches this symptom (score {hit['score']}); "
                                   f"reusing it avoids a second investigation.", plan=plan,
                         metadata=json.dumps({"route": "reuse", "fix_id": hit["fix"], "via": hit["via"]}))
+        ut = usage_tokens(g[1]) if g else None
+        if ut:  # LLM mode only: log the provider-reported usage of the reply call (no extra call in extraction mode)
+            self.call(agent, "track_token_usage", conversation_id=cid, name="Reuse reply (provider-reported usage)",
+                      input_tokens=ut[0], output_tokens=ut[1], total_tokens=ut[2], model=os.environ.get("LLM_MODEL", "gpt-4o-mini"),
+                      message_id=(msg or {}).get("id") if isinstance(msg, dict) else None)
         if hit["via"] == "memory" and hit.get("memory_id"):
             self.reuse_counts[hit["memory_id"]] = self.reuse_counts.get(hit["memory_id"], 0) + 1
         return {"route": "reuse", "via": hit["via"], "fix_used": hit["fix"], "reuse_score": hit["score"], "answer": answer,
+                "reused_learning_ticket": src_ticket.group(1) if src_ticket else None, "reused_memory_id": hit.get("memory_id"),
                 "prompt_tokens": ntok(prompt), "llm_calls": 1, "human": False, "reused_from": hit.get("author"),
                 "message_id": (msg or {}).get("id") if isinstance(msg, dict) else None, **extra}
+
+    def read_handoff(self, cid, triage_agent):
+        """Read Tier-1's hand-off turn, polling with a short back-off while Meko writes it. Returns note + polling cost."""
+        solver = "nevertwice:solver"
+        handoff, n, polls, slept = {}, 0, 0, 0.0
+        for i in range(len(HANDOFF_SLEEPS) + 1):
+            handoff = self.call(solver, "conversation_get", conversation_id=cid, agent_id=triage_agent, include_messages=True)
+            polls += 1
+            n = len((handoff or {}).get("messages") or []) if isinstance(handoff, dict) else 0
+            if n or i == len(HANDOFF_SLEEPS):
+                break
+            time.sleep(HANDOFF_SLEEPS[i]); slept += HANDOFF_SLEEPS[i]
+        note = " ".join(f"Tier-1 said: {x.get('output')} Why: {x.get('reasoning')}" for x in (handoff or {}).get("messages") or [])
+        return {"note": note, "handoff_turns": n, "handoff_polls": polls, "handoff_sleep_ms": int(slept * 1000)}
 
     def escalate(self, t, triage_agent, cid, kb_chunks):
         # triage leaves its reasoning on the conversation so the solver gets it (handoff with context)
@@ -285,32 +374,29 @@ class Desk:
                   plan=["Search memory, knowledge and past conversations", "Find no reusable resolution", "Hand off to Tier-2 with search results"],
                   metadata=json.dumps({"route": "escalate"}))
         solver = "nevertwice:solver"
-        handoff, n_handoff = {}, 0
-        for attempt in range(4):  # conversation turns are written in the background; wait briefly for the hand-off
-            handoff = self.call(solver, "conversation_get", conversation_id=cid, agent_id=triage_agent, include_messages=True)
-            n_handoff = len((handoff or {}).get("messages") or []) if isinstance(handoff, dict) else 0
-            if n_handoff:
-                break
-            time.sleep(1.5)
-        handoff_note = " ".join(f"Tier-1 said: {x.get('output')} Why: {x.get('reasoning')}" for x in (handoff or {}).get("messages") or [])
+        scid = self.call(solver, "conversation_create", agent_id=solver, title=f"Investigate {t['id']}",
+                         metadata=json.dumps({"ticket": t["id"], "handoff_from": cid, "ns": self.ns}))["id"]
+        llm_mode = bool(os.environ.get("LLM_API_KEY"))
+        ho = self.read_handoff(cid, triage_agent) if llm_mode else None   # LLM mode: the hand-off goes into the prompt
         docs = [k for k in kb_chunks if k["source"] == "document"]
         best = max(docs, key=lambda k: k.get("rerank") or 0, default=None)
-        scid = self.call(solver, "conversation_create", agent_id=solver, title=f"Investigate {t['id']}",
-                         metadata=json.dumps({"ticket": t["id"], "handoff_from": cid}))["id"]
+        usage = None
         if best and (best.get("rerank") or 0) >= KB_ANSWER_MIN:
             ctx = "\n---\n".join(k["text"] for k in docs[:3])
-            prompt = f"{SYSTEM}\n\nHand-off from Tier-1:\n{handoff_note}\n\nContext:\n{ctx}\n\nTicket:\n{t['text']}"
-            gen = llm(SYSTEM, prompt.split("\n\n", 1)[1])
-            if gen:
-                body, section = gen[0], "LLM over KB"
+            prompt = f"{SYSTEM}\n\nHand-off from Tier-1:\n{(ho or {}).get('note', '')}\n\nContext:\n{ctx}\n\nTicket:\n{t['text']}"
+            g = self.gen(SYSTEM, prompt.split("\n\n", 1)[1])
+            _, section = extractive_answer(t["text"], best["text"])
+            if g:
+                body, usage = g[0], g[1]
             else:
-                body, section = extractive_answer(t["text"], best["text"])
+                body, _ = extractive_answer(t["text"], best["text"])
             answer = f"Hi {t.get('customer','there')}, {body} (Source: {section})"
             source, human, tokens, calls = "kb", False, ntok(prompt), 1
+            fix, title = "kb:" + slug(section), section   # label = the doc section it came from (no ground truth involved)
             reasoning = f"Knowledge-base passage '{section}' matches the symptom (rerank {best['rerank']:.2f}); answered from it."
         else:
-            note = self.fixes.get(t.get("fix"), {}).get("engineer_note")
-            if not note:
+            eng = self.engineer(t["id"], t["text"]) if self.engineer else None
+            if not eng:
                 # live ticket with no verified fix: hand to a human and save nothing unverified
                 self.call(solver, "conversation_add_message", conversation_id=scid, agent_id=solver, input=t["text"],
                           output="Queued for a human engineer; no verified fix yet.",
@@ -318,64 +404,79 @@ class Desk:
                           plan=["Read hand-off", "Check knowledge base", "Queue for human engineer"], metadata=json.dumps({"route": "human-pending"}))
                 return {"route": "escalate", "via": "human-pending", "fix_used": None,
                         "answer": "Thanks - this one needs a human engineer. We have queued it and will reply with a verified fix.",
-                        "prompt_tokens": 0, "llm_calls": 0, "human": True, "memory_ids": [], "handoff_turns": n_handoff,
-                        "solver_conversation": scid}
-            answer = f"Hi {t.get('customer','there')}, {note}"
-            source, human, tokens, calls, section = "human", True, 0, 0, "L3 engineer"
+                        "prompt_tokens": 0, "llm_calls": 0, "human": True, "memory_ids": [], "solver_conversation": scid, **(ho or {})}
+            answer = f"Hi {t.get('customer','there')}, {eng['note']}"
+            source, human, tokens, calls = "human", True, 0, 0
+            fix, title = eng.get("fix_id") or "human:" + t["id"], eng.get("title") or "support issue"   # the engineer labels the fix
             reasoning = ("Best KB passage was too weak "
                          f"({(best or {}).get('rerank') or 0:.2f} < {KB_ANSWER_MIN}); the KB does not cover this. Escalated to a human "
                          "engineer once, and the verified fix is saved so no one has to solve it again.")
-        fix = t.get("fix") if source == "human" else self.guess_fix(answer)
-        report = (f"# Resolution report {t['id']}\n\nCustomer: {t.get('customer')}\nTicket: {t['text']}\n\n"
+        ns_tag = f"[ns:{self.ns}] " if self.ns else ""
+        report = (f"# Resolution report {t['id']}\n\nTicket: {t['text']}\n\n"
                   f"Source: {source}\nFix id: {fix}\n\n## Resolution\n{answer}\n\n## Reasoning\n{reasoning}\n").encode()
         art = self.call(solver, "artifact_put", filename=f"resolution-{t['id']}.md", content_base64=base64.b64encode(report).decode(),
                         content_type="text/markdown", conversation_id=scid, agent_id=solver)
         ahash = art.get("content_hash") or art.get("hash") or hashlib.sha256(report).hexdigest()
         clean = re.sub(r"^Hi [^,]+, ", "", answer)
-        mtext = (f"[fix:{fix}] [source:{source}] [ticket:{t['id']}] [artifact:{ahash}] RESOLVED - "
-                 f"{self.fixes.get(fix, {}).get('title', 'support issue')}. Symptom: {t['text']} Resolution: {clean}")
+        mtext = (f"{ns_tag}[fix:{fix}] [source:{source}] [ticket:{t['id']}] [artifact:{ahash}] RESOLVED - "
+                 f"{title}. Symptom: {t['text']} Resolution: {clean}")
         madd = self.call(solver, "memory_add", text=mtext, conversation_id=scid, agent_id=solver,
-                         metadata=json.dumps({"kind": "resolution", "fix_id": fix, "source": source, "ticket": t["id"], "artifact_hash": ahash}))
+                         metadata=json.dumps({"kind": "resolution", "fix_id": fix, "source": source, "ticket": t["id"], "artifact_hash": ahash, "ns": self.ns}))
         mids = [r["id"] for r in (madd.get("results") or []) if r.get("id")]
         for mid in mids:
             self.memories[mid] = {"fix": fix, "source": source, "ticket": t["id"], "artifact": ahash}
+        if ho is None:   # extraction mode: hand-off read after the solver's own work, so the write-back wait overlaps it
+            ho = self.read_handoff(cid, triage_agent)
+            ho["handoff_read"] = "deferred"
+        else:
+            ho["handoff_read"] = "blocking"
+        reasoning += f" Hand-off read ({ho['handoff_turns']} Tier-1 turn(s)): {ho['note'][:240]}"
         plan = ["Read triage hand-off conversation", "Pick best knowledge passage or escalate to human",
                 "Save resolution as memory + artifact", "Reply to merchant"]
         msg = self.call(solver, "conversation_add_message", conversation_id=scid, agent_id=solver, input=t["text"], output=answer,
-                        reasoning=reasoning, plan=plan, metadata=json.dumps({"route": source, "fix_id": fix, "handoff_turns": n_handoff}))
-        self.call(solver, "track_token_usage", conversation_id=scid, name="Context assembled (prompt tokens, counted with cl100k)",
-                  input_tokens=tokens, output_tokens=0, model=os.environ.get("LLM_MODEL") if os.environ.get("LLM_API_KEY") else "extractive-no-llm",
-                  message_id=(msg or {}).get("id") if isinstance(msg, dict) else None)
-        return {"route": "escalate", "via": source, "fix_used": fix if source == "human" else None, "answer": answer,
+                        reasoning=reasoning, plan=plan, metadata=json.dumps({"route": source, "fix_id": fix, "handoff_turns": ho["handoff_turns"]}))
+        ut = usage_tokens(usage)
+        if ut:   # LLM mode: provider-reported usage
+            self.call(solver, "track_token_usage", conversation_id=scid, name="Solver answer (provider-reported usage)",
+                      input_tokens=ut[0], output_tokens=ut[1], total_tokens=ut[2], model=os.environ.get("LLM_MODEL", "gpt-4o-mini"),
+                      message_id=(msg or {}).get("id") if isinstance(msg, dict) else None)
+        else:    # extraction mode: no model was called; log the ESTIMATED size of the context that would be sent
+            self.call(solver, "track_token_usage", conversation_id=scid, name=f"ESTIMATE: context assembled ({TOKENIZER} count), no model called",
+                      input_tokens=tokens, output_tokens=0, model="extractive-no-llm",
+                      message_id=(msg or {}).get("id") if isinstance(msg, dict) else None)
+        return {"route": "escalate", "via": source, "fix_used": fix, "answer": answer,
                 "prompt_tokens": tokens, "llm_calls": calls, "human": human, "memory_ids": mids, "artifact": ahash,
-                "handoff_turns": n_handoff, "solver_conversation": scid}
+                "solver_conversation": scid, **ho}
 
     def reopen(self, t, triage_agent, cid, out):
-        """Customer says the answer did not work (simulated from ground truth). A human engineer resolves it once;
+        """The customer says the answer did not work (simulated customer). The human engineer resolves it once;
         a wrong KB-derived learning is corrected in place with memory_update, a false memory match gets a new memory."""
         solver = "nevertwice:solver"
-        note = self.fixes[t["fix"]]["engineer_note"]
-        answer = f"Hi {t.get('customer','there')}, sorry about that. {note}"
+        eng = self.engineer(t["id"], t["text"]) if self.engineer else None
         self.call(triage_agent, "conversation_add_message", conversation_id=cid, agent_id=triage_agent,
                   input="Customer: that did not fix it.", output="Re-opened and escalated to a human engineer.",
                   reasoning=f"First answer (route {out['route']}/{out['via']}) did not resolve the ticket; a learning may be wrong or mismatched.",
                   plan=["Re-open the ticket", "Escalate to a human engineer", "Correct or add the learning"], metadata=json.dumps({"route": "reopen"}))
-        mtext = (f"[fix:{t['fix']}] [source:human] [ticket:{t['id']}] RESOLVED - {self.fixes[t['fix']]['title']}. "
-                 f"Symptom: {t['text']} Resolution: {note}")
+        if not eng:
+            return {"reopened": True, "human": True, "answer": "Sorry about that - a human engineer will follow up.", "corrected_memories": [], "added_memories": []}
+        answer = f"Hi {t.get('customer','there')}, sorry about that. {eng['note']}"
+        ns_tag = f"[ns:{self.ns}] " if self.ns else ""
+        mtext = (f"{ns_tag}[fix:{eng['fix_id']}] [source:human] [ticket:{t['id']}] RESOLVED - {eng.get('title', 'support issue')}. "
+                 f"Symptom: {t['text']} Resolution: {eng['note']}")
         corrected, added = [], []
         if out["via"] == "kb" and out.get("memory_ids"):
             for mid in out["memory_ids"]:
                 self.call(solver, "memory_update", memory_id=mid, text=mtext, conversation_id=out["solver_conversation"], agent_id=solver)
-                self.memories[mid].update({"fix": t["fix"], "source": "human"}); corrected.append(mid)
+                self.memories[mid].update({"fix": eng["fix_id"], "source": "human"}); corrected.append(mid)
         else:
             scid = out.get("solver_conversation") or self.call(solver, "conversation_create", agent_id=solver, title=f"Re-open {t['id']}")["id"]
             madd = self.call(solver, "memory_add", text=mtext, conversation_id=scid, agent_id=solver,
-                             metadata=json.dumps({"kind": "resolution", "fix_id": t["fix"], "source": "human", "ticket": t["id"]}))
+                             metadata=json.dumps({"kind": "resolution", "fix_id": eng["fix_id"], "source": "human", "ticket": t["id"], "ns": self.ns}))
             for r in (madd.get("results") or []):
                 if r.get("id"):
-                    self.memories[r["id"]] = {"fix": t["fix"], "source": "human", "ticket": t["id"]}; added.append(r["id"])
-        return {"reopened": True, "answer": answer, "fix_used": t["fix"], "human": True, "corrected_memories": corrected,
-                "added_memories": added, "first_answer": out["answer"]}
+                    self.memories[r["id"]] = {"fix": eng["fix_id"], "source": "human", "ticket": t["id"]}; added.append(r["id"])
+        return {"reopened": True, "answer": answer, "fix_used": eng["fix_id"], "human": True, "corrected_memories": corrected,
+                "added_memories": added}
 
     def engineering_digest(self):
         """A different agent namespace (an engineer's coding agent) reads what support learned - shared memory across teams."""
@@ -383,24 +484,17 @@ class Desk:
         self.rec.ctx["ticket"] = "engineering"
         cid = self.call(agent, "conversation_create", agent_id=agent, title="What did support learn about product bugs?")["id"]
         q = "Which product bugs or undocumented issues did support resolve with a human engineer, and what was the fix?"
-        # promoted learnings are team knowledge: read them from the shared knowledge base
         cs = self.call(agent, "knowledgebase_search", query="source:human RESOLVED undocumented issue root cause fix", conversation_id=cid, agent_id=agent, limit=10)
         hits = [k["chunk_text"] for k in (cs.get("results") or []) if (k.get("metadata_filters") or {}).get("source") == "memory"
-                and "[source:human]" in k["chunk_text"]]
-        fixes = sorted({m.group(1) for h in hits for m in [re.search(r"\[fix:([a-z0-9-]+)\]", h)] if m})
+                and "[source:human]" in k["chunk_text"] and self.ns_ok(None, k["chunk_text"])]
+        fixes = sorted({m.group(1) for h in hits for m in [re.search(r"\[fix:([a-z0-9:-]+)\]", h)] if m})
         self.call(agent, "conversation_add_message", conversation_id=cid, agent_id=agent, input=q,
                   output="Support-verified issues: " + ", ".join(fixes), reasoning="Read promoted support learnings from the shared datapack.",
                   plan=["Search shared context", "List human-verified fixes", "File doc/bug follow-ups"])
         return {"agent": agent, "query": q, "conversation_id": cid, "fixes_found": fixes, "hits": len(hits)}
 
-    def guess_fix(self, answer):
-        a = answer.lower()
-        scores = {fid: sum(c.lower() in a for c in f["check"]) for fid, f in self.fixes.items() if f["documented"]}
-        best = max(scores, key=scores.get, default=None)
-        return best if best and scores[best] > 0 else None
-
     # ------------------------------------------------------------ curator
-    def curate(self, label):
+    def curate(self, label, since=None):
         agent = "nevertwice:curator"
         self.rec.ctx["ticket"] = f"curator:{label}"
         cid = self.call(agent, "conversation_create", agent_id=agent, title=f"Curation {label}")["id"]
@@ -408,6 +502,7 @@ class Desk:
         allm = self.call(agent, "memory_get_all", conversation_id=cid, agent_id=agent)
         rows = allm.get("memories") or allm.get("results") or []
         report["memories_seen"] = len(rows)
+        report["memories_seen_this_ns"] = sum(1 for r in rows if self.ns_ok(r.get("metadata") if isinstance(r.get("metadata"), dict) else None, r.get("memory")))
         report["author_count"] = len(allm.get("authors") or [])
         report["memories_by_agent"] = {}
         for r in rows:
@@ -422,12 +517,27 @@ class Desk:
         if promote:
             pr = self.call(agent, "memory_promote", conversation_id=cid, memory_ids=promote, agent_id="nevertwice:solver")
             for mid in pr.get("inserted_ids", []) + pr.get("updated_ids", []):
-                self.memories[mid]["promoted"] = True
+                if mid in self.memories:
+                    self.memories[mid]["promoted"] = True
             report["promoted"] = pr
-        # self-learning: replay weak searches that the new learnings should now answer
+        # self-learning: replay weak searches. NOTE: this is a single-retrieval replay of a logged query; the log is
+        # datapack-wide, so rows from earlier runs on the same datapack can appear (rows older than `since` are skipped).
         log = self.call(agent, "selflearning_query_log", conversation_id=cid, band="low", last="7d")
         rows = log.get("rows") or log.get("results") or log.get("searches") or []
         report["low_searches"] = len(rows)
+        if since:
+            def when(r):   # "Sat 2026-12-12 3:54 PM CST (UTC+08:00)" -> naive UTC
+                txt = str(r.get("searched_at", ""))
+                try:
+                    local = datetime.datetime.strptime(" ".join(txt.split()[:4]), "%a %Y-%m-%d %I:%M %p")
+                except ValueError:
+                    return None
+                m = re.search(r"UTC([+-])(\d\d):(\d\d)", txt)
+                off = (1 if not m or m.group(1) == "+" else -1) * datetime.timedelta(hours=int(m.group(2)), minutes=int(m.group(3))) if m else datetime.timedelta(0)
+                return local - off
+            fresh = [r for r in rows if when(r) is None or when(r) >= since]
+            report["low_searches_this_run"] = len(fresh)
+            rows = fresh
         verified = []
         for r in rows[:3]:
             lid = r.get("log_id") or r.get("id")
@@ -449,101 +559,6 @@ class Desk:
         return scrub(report, self.rec.secrets)
 
 
-# ---------------------------------------------------------------- baselines + metrics
-def baselines(desk, t, out, history_before):
-    naive_prompt = f"{SYSTEM}\n\nAll documentation:\n{desk.kb_full}\n\nAll previous tickets:\n" + "\n\n".join(history_before) + f"\n\nTicket:\n{t['text']}"
-    docs = [k["text"] for k in out.get("kb_chunks", []) if k["source"] == "document"][:3]
-    rag_prompt = f"{SYSTEM}\n\nContext:\n" + "\n---\n".join(docs) + f"\n\nTicket:\n{t['text']}"
-    best = max([k.get("rerank") or 0 for k in out.get("kb_chunks", []) if k["source"] == "document"], default=0)
-    undocumented = not desk.fixes[t["fix"]]["documented"]
-    # stateless RAG has no memory: every ticket the docs cannot answer goes to a human, every time
-    return {"naive_tokens": ntok(naive_prompt), "rag_tokens": ntok(rag_prompt), "rag_human": undocumented or best < KB_ANSWER_MIN}
-
-
-def first_vs_repeat(results):
-    seen, groups = set(), {"first": [], "repeat": []}
-    for r in results:
-        groups["repeat" if r["truth"] in seen else "first"].append(r); seen.add(r["truth"])
-    table = {}
-    for k, rs in groups.items():
-        n = len(rs) or 1
-        table[k] = {"tickets": len(rs),
-                    "avg_wall_ms": round(sum(r["wall_ms"] for r in rs) / n), "avg_meko_ms": round(sum(r["meko_ms"] for r in rs) / n),
-                    "avg_prompt_tokens": round(sum(r["prompt_tokens"] for r in rs) / n, 1),
-                    "avg_steps": round(sum(r["steps"] for r in rs) / n, 2),
-                    "avg_meko_calls": round(sum(r.get("meko_calls", 0) for r in rs) / n, 2),
-                    "real_llm_calls": sum(r.get("real_llm_calls", 0) for r in rs),
-                    "human_escalations": sum(1 for r in rs if r["human"]), "tier2_escalations": sum(1 for r in rs if r["route"] == "escalate"),
-                    "reused": sum(1 for r in rs if r["route"] == "reuse"), "llm_calls": sum(r["llm_calls"] for r in rs),
-                    "correct": sum(1 for r in rs if r["correct"])}
-    return table
-
-
-def repeat_escalations(results):
-    """Repeats (fix already seen earlier in the run) that still went to Tier-2, with the scores the run recorded."""
-    seen, out = {}, []
-    for r in results:
-        if r["truth"] in seen and r["route"] == "escalate":
-            docs = [k.get("rerank") or 0 for k in r.get("kb_chunks", []) if k.get("source", "document") == "document"]
-            out.append({"id": r["id"], "fix": r["truth"], "first_seen": seen[r["truth"]], "via": r.get("via"),
-                        "best_doc_rerank": round(max(docs, default=0), 3)})
-        seen.setdefault(r["truth"], r["id"])
-    return out
-
-
-# What each number is. MEASURED = observed in the recorded run; MODELLED = computed from the run, not executed.
-METRIC_LABELS = {
-    "measured": ["wall time (excl. human time)", "Meko calls", "steps = Meko calls + human hand-offs",
-                 "Tier-2 escalations", "human hand-offs (routing decisions; the engineer is simulated)", "reuse count",
-                 "accuracy vs synthetic ground truth"],
-    "modelled": ["llm_calls = LLM calls the pipeline would make in LLM mode (real calls are real_llm_calls)",
-                 "prompt_tokens = cl100k count of the prompt each approach would send (estimate, nothing was sent)",
-                 "stateless RAG and naive baselines: not executed; tokens, calls and hand-offs derived by rule from the same tickets"],
-}
-
-
-def relabel(run):
-    """Re-derive measured vs modelled metrics from a recorded run's own fields (no new Meko or LLM calls).
-    Runs recorded before this split stored steps = Meko calls + modelled LLM calls + human hand-offs;
-    that value is kept as steps_incl_modelled_llm and `steps` becomes the measured value."""
-    llm_mode = bool(run.get("llm_mode"))
-    for r in run["results"]:
-        if "measured_steps" not in r:
-            r["steps_incl_modelled_llm"] = r["steps"]
-            r["steps"] = r["measured_steps"] = r["meko_calls"] + (1 if r.get("human") else 0)
-            r["modelled_llm_calls"] = r.get("llm_calls", 0)
-            r["real_llm_calls"] = r.get("llm_calls", 0) if llm_mode else 0
-    run["summary"] = summarize(run["results"])
-    run["summary"]["real_llm_calls"] = run["summary"]["nevertwice"]["real_llm_calls"]
-    run["metric_labels"] = METRIC_LABELS
-    return run
-
-
-def summarize(results):
-    S = lambda k: sum(r[k] for r in results)
-    first_seen, naive_h = set(), 0
-    for r in results:
-        if r["truth"] not in first_seen and r["undocumented"]:
-            naive_h += 1
-        first_seen.add(r["truth"])
-    return {
-        "tickets": len(results),
-        "nevertwice": {"prompt_tokens": S("prompt_tokens"), "llm_calls": S("llm_calls"),
-                        "real_llm_calls": sum(r.get("real_llm_calls", 0) for r in results), "human_escalations": sum(r["human"] for r in results),
-                        "tier2_escalations": sum(r["route"] == "escalate" for r in results),
-                        "reopened": sum(1 for r in results if r.get("reopened")),
-                        "first_contact_correct": sum(1 for r in results if r.get("first_contact_correct")),
-                        "reused": sum(r["route"] == "reuse" for r in results),
-                        "correct": sum(1 for r in results if r["correct"]), "graded": sum(1 for r in results if r["correct"] is not None)},
-        "stateless_rag": {"prompt_tokens": sum(0 if r["rag_human"] else r["rag_tokens"] for r in results), "llm_calls": sum(0 if r["rag_human"] else 1 for r in results),
-                           "human_escalations": sum(r["rag_human"] for r in results)},
-        "naive_full_context": {"prompt_tokens": S("naive_tokens"), "llm_calls": len(results), "human_escalations": naive_h},
-        "first_vs_repeat": first_vs_repeat(results),
-        "repeat_escalations": repeat_escalations(results),
-        "meko_reported_tokens_saved": sum(((r.get("meko_token_savings") or {}).get("tokens_saved") or 0) for r in results),
-    }
-
-
 def cmd_setup(name):
     rec = Recorder(); m = Meko(log=rec)
     boot = m.call("conversation_create", title="nevertwice setup", agent_id="nevertwice:curator")
@@ -563,74 +578,10 @@ def cmd_setup(name):
     print(json.dumps(s, indent=1))
 
 
-def cmd_run(budget_s=95, fresh=False):
-    """Resumable: processes tickets until the time budget is spent, checkpointing after each one."""
-    import fcntl
-    lock = open(os.path.join(HERE, ".run.lock"), "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)  # never let two runs touch the same datapack at once
-    except BlockingIOError:
-        sys.exit("another run is in progress")
-    s = load_state(); dp = s["datapack_id"]
-    ck_path = os.path.join(HERE, "checkpoint.json")
-    desk = Desk(dp)
-    tickets = json.load(open(os.path.join(DATA, "tickets.json")))
-    if os.path.exists(ck_path) and not fresh:
-        ck = json.load(open(ck_path))
-    else:
-        ck = {"run_id": datetime.datetime.now().strftime("%Y%m%d-%H%M%S"), "results": [], "curation": [], "events": [],
-              "memories": {}, "reuse_counts": {}, "history": [], "curated_days": []}
-    desk.memories, desk.reuse_counts, desk.history = ck["memories"], ck["reuse_counts"], ck["history"]
-    desk.rec.events = ck["events"]
-    t0 = time.time()
-    done = {r["id"] for r in ck["results"]}
-    def save():
-        ck["memories"], ck["reuse_counts"], ck["history"], ck["events"] = desk.memories, desk.reuse_counts, desk.history, desk.rec.events
-        json.dump(ck, open(ck_path, "w"), ensure_ascii=False)
-    for t in tickets:
-        if t["id"] in done:
-            continue
-        if time.time() - t0 > budget_s:
-            save(); print("budget spent; run again to continue", flush=True); return
-        prev_days = {r["day"] for r in ck["results"]}
-        for d in sorted(prev_days):
-            if d < t["day"] and d not in ck["curated_days"]:
-                ck["curation"].append(desk.curate(f"end of day {d}")); ck["curated_days"].append(d); save()
-        agent = "nevertwice:triage-email" if t["channel"] == "email" else "nevertwice:triage-chat"
-        hist = list(desk.history)
-        out = desk.handle(t, agent)
-        out.update(baselines(desk, t, out, hist))
-        out["undocumented"] = not desk.fixes[t["fix"]]["documented"]
-        ck["results"].append(out); save()
-        print(f"{t['id']} {out['route']:<8} via={out['via']:<7} fix={out.get('fix_used') or '-':<18} correct={out['correct']} "
-              f"tok={out['prompt_tokens']} naive={out['naive_tokens']} rag={out['rag_tokens']}", flush=True)
-    last_day = max(r["day"] for r in ck["results"])
-    if last_day not in ck["curated_days"]:
-        if time.time() - t0 > budget_s:
-            save(); print("budget spent before final curation; run again", flush=True); return
-        ck["curation"].append(desk.curate(f"end of day {last_day}")); ck["curated_days"].append(last_day); save()
-    if "engineering" not in ck:
-        ck["engineering"] = desk.engineering_digest(); save()
-    results = ck["results"]
-    summary = summarize(results)
-    summary["real_llm_calls"] = summary["nevertwice"]["real_llm_calls"]
-    calls = {}
-    for e in desk.rec.events:
-        calls[e["tool"]] = calls.get(e["tool"], 0) + 1
-    run = {"run_id": ck["run_id"], "datapack_id": dp, "datapack_name": s.get("datapack_name"), "thresholds":
-           {"REUSE_MEMORY_MIN": REUSE_MEMORY_MIN, "REUSE_SHARED_MIN": REUSE_SHARED_MIN, "KB_ANSWER_MIN": KB_ANSWER_MIN},
-           "llm_mode": bool(os.environ.get("LLM_API_KEY")), "summary": summary, "meko_calls": calls, "results": results,
-           "curation": ck["curation"], "engineering": ck.get("engineering"), "events": desk.rec.events, "metric_labels": METRIC_LABELS}
-    os.makedirs(RUNS, exist_ok=True)
-    path = os.path.join(RUNS, f"run-{ck['run_id']}.json")
-    json.dump(run, open(path, "w"), indent=1, ensure_ascii=False)
-    json.dump(run, open(os.path.join(RUNS, "latest.json"), "w"), indent=1, ensure_ascii=False)
-    os.rename(ck_path, ck_path + ".done")
-    print(json.dumps(summary, indent=1)); print("meko calls", calls); print("wrote", path)
-
-
 def cmd_ask(text, channel="chat"):
-    s = load_state(); desk = Desk(s["datapack_id"])
+    """One live ticket. No oracle: an issue nobody has solved yet is queued for a person and nothing unverified is saved.
+    Reuses learnings of the namespace in app/state.json (the latest harness run), or any namespace if none is set."""
+    s = load_state(); desk = Desk(s["datapack_id"], ns=os.environ.get("NEVERTWICE_NS", s.get("namespace")))
     t = {"id": "LIVE-" + datetime.datetime.now().strftime("%H%M%S"), "channel": channel, "customer": "there", "text": text}
     agent = "nevertwice:triage-" + channel
     out = desk.handle(t, agent)
@@ -640,10 +591,11 @@ def cmd_ask(text, channel="chat"):
 
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "setup":
         cmd_setup(sys.argv[2] if len(sys.argv) > 2 else f"nevertwice-{datetime.datetime.now():%Y%m%d%H%M}")
-    elif cmd == "run":
-        cmd_run(fresh="--fresh" in sys.argv)
     elif cmd == "ask":
         cmd_ask(" ".join(sys.argv[2:]))
+    else:
+        sys.exit("usage: python app/nevertwice.py setup NAME | ask TEXT   (the ticket replay lives in eval/harness.py: "
+                 "python eval/harness.py run --fresh --until-done)")

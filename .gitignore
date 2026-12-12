@@ -12,3 +12,5 @@ media/video/*.mp4
 media/video/frames/
 app/runs/latest.json
 scripts/.scan-local
+audit/
+app/checkpoint.json*
