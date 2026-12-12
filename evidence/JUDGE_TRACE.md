@@ -1,58 +1,59 @@
-# Judge trace: zebra-dpi (memory 255e1c4c-2643-49fc-a672-99078da9818a)
+# Judge trace: zebra-dpi (run 20261212-133235, memory 82a1d2fa-01e4-43ec-8d96-2f8de83080f0)
 
-First: T-102 by `nevertwice:triage-email` - 12000 ms, 14 steps (13 Meko calls + 1 human hand-off), human=True.
-Reuse: T-201 by `nevertwice:triage-chat` (learned by `nevertwice:solver`) - 3815 ms, 5 steps (5 Meko calls), via shared (rerank 0.997).
+First: T-102 by `nevertwice:triage-email` — 11096 ms end-to-end (8085 ms in Meko calls, 3000 ms hand-off polling sleep), 14 steps (13 Meko calls incl. 3 extra polls + 1 human hand-off), engineer = simulated oracle.
+Reuse: T-201 by `nevertwice:triage-chat` (learned by `nevertwice:solver` from T-102) — 3655 ms end-to-end (3649 ms in Meko calls), 5 steps (5 Meko calls), via shared (rerank 0.997). Reply graded correct by the rubric: True.
 
-Steps = Meko calls + human hand-offs (measured). Real LLM calls in this run: 0 (extraction mode).
+Steps = Meko calls + human hand-offs (measured). Real LLM calls: 0 (extraction mode). Times are in UTC.
 
 ## 1. Tier-1 triage (email bot) finds nothing reusable and hands off
 
 | # | UTC timestamp | agent | Meko tool | ms | ids |
 |---|---|---|---|---|---|
-| 14 | 2026-12-12T07:52:58.694+00:00 | nevertwice:triage-email | conversation_create | 360 | id=a050075cc69e407c846adce4ce1b6647 |
-| 15 | 2026-12-12T07:52:59.962+00:00 | nevertwice:triage-email | context_search | 1267 | id=e23fd09d-4e81-5634-8631-5b0d9ef5c51b,acba2aab-203d-4e52-8ef6-29da293cf8d0; document_id=3680bab9-9e19-489a-a778-e882fe18bb69 |
-| 16 | 2026-12-12T07:53:00.762+00:00 | nevertwice:triage-email | knowledgebase_search | 800 | id=e23fd09d-4e81-5634-8631-5b0d9ef5c51b; document_id=3680bab9-9e19-489a-a778-e882fe18bb69 |
-| 17 | 2026-12-12T07:53:01.584+00:00 | nevertwice:triage-email | conversation_add_message | 821 | message_id=af60e1f77b6d6f38c73d2a61e186028c; conversation_id=a050075cc69e407c846adce4ce1b6647 |
+| 15 | 2026-12-12T13:32:53.982+00:00 | nevertwice:triage-email | conversation_create | 372 | id=8759d1b312584f8a828c990411b495d7 |
+| 16 | 2026-12-12T13:32:55.628+00:00 | nevertwice:triage-email | context_search | 1645 | id=17c3da93-94a3-4408-a6f3-d5dd44c04ebf,55ed046a-27ec-45f7-bb3e-7e1f22fa9fd3 |
+| 17 | 2026-12-12T13:32:56.604+00:00 | nevertwice:triage-email | knowledgebase_search | 975 | id=4f84fed5-743e-49d9-a8ed-14f2a8b5bb53; document_id=c19c511b-3f46-4136-ba2c-8b9e82d5c15c |
+| 18 | 2026-12-12T13:32:57.458+00:00 | nevertwice:triage-email | conversation_add_message | 853 | message_id=df72c7325f0bd1ad9a652ab4c6fc37e9; conversation_id=8759d1b312584f8a828c990411b495d7 |
 
 ## 2. Tier-2 solver investigates (human) and saves the learning + artifact
 
 | # | UTC timestamp | agent | Meko tool | ms | ids |
 |---|---|---|---|---|---|
-| 18 | 2026-12-12T07:53:02.145+00:00 | nevertwice:solver | conversation_get | 560 | id=a050075cc69e407c846adce4ce1b6647 |
-| 19 | 2026-12-12T07:53:04.061+00:00 | nevertwice:solver | conversation_get | 415 | id=a050075cc69e407c846adce4ce1b6647 |
-| 20 | 2026-12-12T07:53:06.013+00:00 | nevertwice:solver | conversation_get | 452 | id=a050075cc69e407c846adce4ce1b6647 |
-| 21 | 2026-12-12T07:53:07.955+00:00 | nevertwice:solver | conversation_get | 441 | id=a050075cc69e407c846adce4ce1b6647; message_id=af60e1f77b6d6f38c73d2a61e186028c; conversation_id=a050075cc69e407c846adce4ce1b6647 |
-| 22 | 2026-12-12T07:53:08.316+00:00 | nevertwice:solver | conversation_create | 360 | id=c19c511b3f464136ba2c8b9e82d5c15c |
-| 23 | 2026-12-12T07:53:08.627+00:00 | nevertwice:solver | artifact_put | 310 | content_hash=6e421a608cfe0a7ade9458f118d305d5dc290c1938fe4b5403b6024147a669d3 |
-| 24 | 2026-12-12T07:53:09.181+00:00 | nevertwice:solver | memory_add | 554 | id=255e1c4c-2643-49fc-a672-99078da9818a |
-| 25 | 2026-12-12T07:53:09.943+00:00 | nevertwice:solver | conversation_add_message | 761 | message_id=d214ed8c6e6e8667763378ccb7b0a525; conversation_id=c19c511b3f464136ba2c8b9e82d5c15c |
-| 26 | 2026-12-12T07:53:10.334+00:00 | nevertwice:solver | track_token_usage | 389 |  |
+| 19 | 2026-12-12T13:32:57.815+00:00 | nevertwice:solver | conversation_create | 355 | id=ad6aa9402f2c40649099cc2a0a23d242 |
+| 20 | 2026-12-12T13:32:58.226+00:00 | nevertwice:solver | artifact_put | 410 | content_hash=64742157ee8bfe666b2e38a1321d69487e16d8dfe2d31b518e2db4fc739dc143 |
+| 21 | 2026-12-12T13:32:58.910+00:00 | nevertwice:solver | memory_add | 684 | id=82a1d2fa-01e4-43ec-8d96-2f8de83080f0 |
+| 22 | 2026-12-12T13:32:59.492+00:00 | nevertwice:solver | conversation_get | 581 | id=8759d1b312584f8a828c990411b495d7 |
+| 23 | 2026-12-12T13:33:00.461+00:00 | nevertwice:solver | conversation_get | 469 | id=8759d1b312584f8a828c990411b495d7 |
+| 24 | 2026-12-12T13:33:01.896+00:00 | nevertwice:solver | conversation_get | 434 | id=8759d1b312584f8a828c990411b495d7 |
+| 25 | 2026-12-12T13:33:03.852+00:00 | nevertwice:solver | conversation_get | 456 | id=8759d1b312584f8a828c990411b495d7; message_id=df72c7325f0bd1ad9a652ab4c6fc37e9; conversation_id=8759d1b312584f8a828c990411b495d7 |
+| 26 | 2026-12-12T13:33:04.297+00:00 | nevertwice:solver | conversation_add_message | 444 | message_id=3de04318385ea4aa97a3f287d8e8e6c0; conversation_id=ad6aa9402f2c40649099cc2a0a23d242 |
+| 27 | 2026-12-12T13:33:04.705+00:00 | nevertwice:solver | track_token_usage | 407 |  |
 
 ## 3. Curator reviews learnings, promotes verified ones to shared team knowledge, replays weak searches
 
 | # | UTC timestamp | agent | Meko tool | ms | ids |
 |---|---|---|---|---|---|
-| 166 | 2026-12-12T07:55:23.069+00:00 | nevertwice:curator | conversation_create | 391 | id=1b3a16e385ee4df8bd4323384ed4fe95 |
-| 167 | 2026-12-12T07:55:23.608+00:00 | nevertwice:curator | memory_get_all | 538 | id=59a9e594-623c-48a0-9381-f735c1c0b107,48002d3a-29bf-4bad-9492-c51187bc54dd,95473c58-b566-4451-ac05-fe37391cce24,8648e5cc-b74b-4cd1-9ea8-726dec8463ae,b732c80f- |
-| 168 | 2026-12-12T07:55:24.133+00:00 | nevertwice:curator | selflearning_status | 524 | id=add_content,first_searches,add_context,save_test_prompts |
-| 169 | 2026-12-12T07:55:24.546+00:00 | nevertwice:curator | memory_promote | 412 | inserted_ids=48002d3a-29bf-4bad-9492-c51187bc54dd,b732c80f-da66-4d5a-bac1-d709ad1f7ff5,44ea93b7-b8de-433f-94b8-52f50695d30e,4c74710d-bdb9-4832-b730-98c1a831b7d2 |
-| 170 | 2026-12-12T07:55:24.934+00:00 | nevertwice:curator | selflearning_query_log | 387 | id=d5802a27-32cd-4dfb-af8e-47619e151799 |
-| 171 | 2026-12-12T07:55:26.475+00:00 | nevertwice:curator | selflearning_verify | 1540 | test_prompt_id=283a5bbd-00d5-4bab-83d0-40a630c54e5a; id=a5139f52-7500-026c-93c2-d041d9944bcb,95473c58-b566-4451-ac05-fe37391cce24,16299144-d6dc-4aa6-a9d0-2c495a |
-| 172 | 2026-12-12T07:55:27.820+00:00 | nevertwice:curator | conversation_add_message | 1343 | message_id=68fe7ed736f943d353f1829ded31a212; conversation_id=1b3a16e385ee4df8bd4323384ed4fe95 |
-| 173 | 2026-12-12T07:55:28.356+00:00 | nevertwice:curator | selflearning_status | 536 | id=add_content,first_searches,add_context |
+| 185 | 2026-12-12T13:35:29.047+00:00 | nevertwice:curator | conversation_create | 372 | id=bc66343e70a94b1282e606f2474f828c |
+| 186 | 2026-12-12T13:35:29.527+00:00 | nevertwice:curator | memory_get_all | 478 | id=1f41ae23-9530-4b10-8b13-ac2d08fdebd6,7d3796b5-b582-4e8a-9354-49ade99d23e2,764b418a-77be-4ee5-b864-76c9703d444b,730d6e28-ed3e-4a98-8663-551b3baf8bd0,fd98503f-3f2; conversation_id=fe031fae-5e82-4e32-8bc7-462023e69135,b380b14b-7208-4321-92af-2a38ffc3cd97,29bb2c05-24b2-40a3-8a42-248cd7f2bc95,d95de209-13bc-4900-9ebd-2cc15005c882,8181f8ac-4a3 |
+| 187 | 2026-12-12T13:35:31.818+00:00 | nevertwice:curator | selflearning_status | 2290 | id=add_content,first_searches,add_context,rerun_test_prompts |
+| 188 | 2026-12-12T13:35:32.309+00:00 | nevertwice:curator | memory_promote | 490 | inserted_ids=7d3796b5-b582-4e8a-9354-49ade99d23e2,764b418a-77be-4ee5-b864-76c9703d444b,82b51b26-938a-4543-81dd-f2e0fbe9c0ad,3ae2efa4-ebad-4203-9e24-ea03a5cd57f0,d2c88be1-f2a |
+| 189 | 2026-12-12T13:35:32.898+00:00 | nevertwice:curator | selflearning_query_log | 588 | id=51852ccf-b683-44be-9395-694333ca92cf,d5802a27-32cd-4dfb-af8e-47619e151799 |
+| 190 | 2026-12-12T13:35:35.758+00:00 | nevertwice:curator | selflearning_verify | 2859 | test_prompt_id=ab6ef820-9e10-45bd-82da-fa364131362d; id=8a156944-2573-6429-d90b-21a6eaf8ee8f,326c20e8-4378-f630-902f-edcb549e9f90,655f0bca-0825-a229-f66f-5ef3d964cfa1,b4f99548-c6a2-402d-aa4f-82d7592e7c6e,56068747-d10 |
+| 191 | 2026-12-12T13:35:37.613+00:00 | nevertwice:curator | selflearning_verify | 1854 | test_prompt_id=283a5bbd-00d5-4bab-83d0-40a630c54e5a; id=b9827a47-5154-8566-843e-93e87c938fd8,a5139f52-7500-026c-93c2-d041d9944bcb,38a1294b-a148-293e-d780-d47ebf1be359,b6ea08bb-02e1-b2b0-2da1-07130331ce03,a4926b6d-73a |
+| 192 | 2026-12-12T13:35:38.466+00:00 | nevertwice:curator | conversation_add_message | 852 | message_id=5462ac6c92ee0b65a8585c4d51409c01; conversation_id=bc66343e70a94b1282e606f2474f828c |
+| 193 | 2026-12-12T13:35:39.135+00:00 | nevertwice:curator | selflearning_status | 668 | id=add_content,first_searches,add_context |
 
 ## 4. A different agent (chat bot) reuses the shared solution - no Tier-2, no human
 
 | # | UTC timestamp | agent | Meko tool | ms | ids |
 |---|---|---|---|---|---|
-| 174 | 2026-12-12T07:55:28.742+00:00 | nevertwice:triage-chat | conversation_create | 377 | id=351e39947aa647ec8c3e4ec14f2ff2c6 |
-| 175 | 2026-12-12T07:55:30.121+00:00 | nevertwice:triage-chat | context_search | 1378 | id=e23fd09d-4e81-5634-8631-5b0d9ef5c51b,59a9e594-623c-48a0-9381-f735c1c0b107,16299144-d6dc-4aa6-a9d0-2c495a9d91bf,8648e5cc-b74b-4cd1-9ea8-726dec8463ae; document |
-| 176 | 2026-12-12T07:55:30.992+00:00 | nevertwice:triage-chat | knowledgebase_search | 870 | id=4f84fed5-743e-49d9-a8ed-14f2a8b5bb53,e23fd09d-4e81-5634-8631-5b0d9ef5c51b; document_id=c19c511b-3f46-4136-ba2c-8b9e82d5c15c,3680bab9-9e19-489a-a778-e882fe18b |
-| 177 | 2026-12-12T07:55:31.353+00:00 | nevertwice:triage-chat | artifact_get | 359 | content_hash=6e421a608cfe0a7ade9458f118d305d5dc290c1938fe4b5403b6024147a669d3 |
-| 178 | 2026-12-12T07:55:32.179+00:00 | nevertwice:triage-chat | conversation_add_message | 825 | message_id=ec35f399dcc8f5fd4d5600bccbc3f5a0; conversation_id=351e39947aa647ec8c3e4ec14f2ff2c6 |
+| 194 | 2026-12-12T13:35:39.568+00:00 | nevertwice:triage-chat | conversation_create | 424 | id=4bf6bf3dcd7041cdbdc57d4e4f7378d4 |
+| 195 | 2026-12-12T13:35:40.992+00:00 | nevertwice:triage-chat | context_search | 1423 | id=e23fd09d-4e81-5634-8631-5b0d9ef5c51b,1f41ae23-9530-4b10-8b13-ac2d08fdebd6,a4926b6d-73af-4ed1-a247-d2a8dfe7909e,b4f99548-c6a2-402d-aa4f-82d7592e7c6e; document_id=3680bab9-9e19-489a-a778-e882fe18bb69 |
+| 196 | 2026-12-12T13:35:41.930+00:00 | nevertwice:triage-chat | knowledgebase_search | 937 | id=4f84fed5-743e-49d9-a8ed-14f2a8b5bb53,06322470-f46e-437c-b70c-b5955b86cdb4,e23fd09d-4e81-5634-8631-5b0d9ef5c51b; document_id=c19c511b-3f46-4136-ba2c-8b9e82d5c15c,ad6aa940-2f2c-4064-9099-cc2a0a23d242,3680bab9-9e19-489a-a778-e882fe18bb69 |
+| 197 | 2026-12-12T13:35:42.290+00:00 | nevertwice:triage-chat | artifact_get | 358 | content_hash=64742157ee8bfe666b2e38a1321d69487e16d8dfe2d31b518e2db4fc739dc143 |
+| 198 | 2026-12-12T13:35:42.798+00:00 | nevertwice:triage-chat | conversation_add_message | 507 | message_id=9a2381345761afca3c14013afa4de223; conversation_id=4bf6bf3dcd7041cdbdc57d4e4f7378d4 |
 
 ## Replies
 
-**T-102**: Hi Bluebird Books, Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD420/ZD620 units set to 300 dpi print a blank or tiny label. Fix: pass label_dpi=300 when creating ZPL labels (supported since API 2026-09), or switch the printer back to 203 dpi in the driver. PDF labels are not affected.
+**T-102** (first time): Hi Bluebird Books, Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD420/ZD620 units set to 300 dpi print a blank or tiny label. Fix: pass label_dpi=300 when creating ZPL labels (supported since API 2026-09), or switch the printer back to 203 dpi in the driver. PDF labels are not affected.
 
-**T-201**: Hi Quill Paper, we've seen this before. Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD420/ZD620 units set to 300 dpi print a blank or tiny label. Fix: pass label_dpi=300 when creating ZPL labels (supported since API 2026-09), or switch the printer back to 203 dpi in the driver. PDF labels are not affected.
+**T-201** (reused by another agent): Hi Quill Paper, we've seen this before. Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD420/ZD620 units set to 300 dpi print a blank or tiny label. Fix: pass label_dpi=300 when creating ZPL labels (supported since API 2026-09), or switch the printer back to 203 dpi in the driver. PDF labels are not affected.

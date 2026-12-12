@@ -23,29 +23,34 @@ slides = [
  <tr><td><b>memory_promote</b></td><td>private agent memory → shared team knowledge</td></tr>
  <tr><td>Conversations + reasoning/plan</td><td>hand-off and decision traces; track_token_usage</td></tr>
  <tr><td>artifact_put / get</td><td>full write-ups handed between agents whole</td></tr>
- <tr><td>selflearning_status / query_log / verify</td><td>prove weak searches become strong after learning</td></tr></table>""",
- f"""<h3>Results: first occurrence vs repeat</h3><p class=small>Recorded run, 32 synthetic tickets, {len(run['events'])} real Meko calls · <b>Real LLM calls in this run: {S.get('real_llm_calls', 0)} (extraction mode)</b></p>
+ <tr><td>selflearning_status / query_log / verify</td><td>find weak searches and replay them (a single-retrieval check, not proof of learning)</td></tr></table>""",
+ f"""<h3>Results: first occurrence vs repeat</h3><p class=small>Run {run['run_id']}, 32 synthetic tickets, {len(run['events'])} real Meko calls · <b>Real LLM calls: {S.get('real_llm_calls', 0)} (extraction mode)</b> · engineer + re-opening customer = simulated oracles</p>
  <table><tr><th>MEASURED</th><th>First ({F['tickets']})</th><th>Repeat ({R['tickets']})</th></tr>
- <tr><td>Avg time to resolve (excl. human time, no LLM latency)</td><td>{F['avg_wall_ms']/1000:.1f} s</td><td class=g>{R['avg_wall_ms']/1000:.1f} s</td></tr>
+ <tr><td>End-to-end wall time incl. hand-off polling (excl. human time)</td><td>{F['avg_wall_ms']/1000:.1f} s</td><td class=g>{R['avg_wall_ms']/1000:.1f} s</td></tr>
+ <tr><td>&nbsp;&nbsp;of which inside Meko calls / polling sleeps</td><td>{F['avg_meko_ms']/1000:.1f} / {F['avg_handoff_sleep_ms']/1000:.1f} s</td><td>{R['avg_meko_ms']/1000:.1f} / {R['avg_handoff_sleep_ms']/1000:.1f} s</td></tr>
  <tr><td>Avg steps (Meko calls + human hand-offs)</td><td>{F['avg_steps']}</td><td class=g>{R['avg_steps']}</td></tr>
  <tr><td>Tier-2 escalations</td><td>{F['tier2_escalations']}/{F['tickets']}</td><td class=g>{R['tier2_escalations']}/{R['tickets']}</td></tr>
- <tr><td>Answered by reuse</td><td>0</td><td class=g>{R['reused']}</td></tr>
+ <tr><td>Reuse hits (answered from a learning)</td><td>0</td><td class=g>{R['reused']}/{R['tickets']}</td></tr>
+ <tr><th>GRADED (reply body vs rubric)</th><th></th><th></th></tr>
+ <tr><td>Correct at first contact / after simulated re-open</td><td>{F['first_contact_correct']} / {F['correct']}</td><td>{R['first_contact_correct']} / {R['correct']}</td></tr>
  <tr><th>MODELLED (not executed)</th><th></th><th></th></tr>
  <tr><td>Est. prompt tokens per ticket</td><td>{F['avg_prompt_tokens']}</td><td>{R['avg_prompt_tokens']}</td></tr></table>
- <p class=small>{R['tickets'] - R['tier2_escalations']} of {R['tickets']} repeats resolved without Tier-2; {R['tier2_escalations']} escalated ({", ".join(x['id'] for x in S.get('repeat_escalations', []))}: learning not yet promoted, memory below the 0.60 reuse threshold, doc passage below the 0.50 gate). Human time excluded; the engineer is simulated.</p>""",
+ <p class=small>{R['tickets'] - R['tier2_escalations']} of {R['tickets']} repeats without Tier-2; {R['tier2_escalations']} escalated ({", ".join(x['id'] for x in S.get('repeat_escalations', []))}). The Meko-only drop is shown apart from the end-to-end one.</p>""",
  f"""<h3>Modelled comparison with baselines (same 32 tickets)</h3><table><tr><th></th><th>NeverTwice</th><th>Stateless RAG (modelled)</th><th>Naive full context (modelled)</th></tr>
  <tr><td>Est. prompt tokens (modelled)</td><td class=g>{N['prompt_tokens']:,}</td><td>{G['prompt_tokens']:,}</td><td>{V['prompt_tokens']:,}</td></tr>
  <tr><td>LLM calls (modelled; real: {N.get('real_llm_calls', 0)})</td><td>{N['llm_calls']}</td><td>{G['llm_calls']}</td><td>{V['llm_calls']}</td></tr>
  <tr><td>Human hand-offs (NeverTwice measured; baselines by rule)</td><td class=g>{N['human_escalations']}</td><td>{G['human_escalations']}</td><td>{V['human_escalations']}</td></tr></table>
- <ul><li>Estimated prompts 96% smaller than the modelled naive agent; 9 fewer human hand-offs than modelled stateless RAG</li><li>31/32 right at first contact (measured); the one miss was re-opened and corrected with memory_update</li></ul>
- <p class=small>Baselines were not executed. Prompt tokens = cl100k count of the prompt each approach would send; nothing was sent to a model.</p>""",
+ <ul><li>Estimated prompts {round((1 - N['prompt_tokens'] / V['prompt_tokens']) * 100)}% smaller than the modelled naive agent; {G['human_escalations'] - N['human_escalations']} fewer human hand-offs than modelled stateless RAG</li><li>{N['first_contact_correct']}/32 correct at first contact by rubric; the {32 - N['first_contact_correct']} misses were re-opened and corrected with memory_update</li></ul>
+ <p class=small>Baselines were not executed. Prompt tokens = tokenizer count of the prompt each approach would send; nothing was sent to a model.</p>""",
  f"""<h3>Judge trace: learn once, reuse by another agent</h3><img src="{img('04-trace-top.png')}">""",
  f"""<h3>Promote to shared, then cross-agent reuse</h3><div class=two><img src="{img('06-trace-curator.png')}"><img src="{img('07-trace-reuse.png')}"></div>""",
- f"""<h3>Self-learning and correction</h3><div class=two><img src="{img('11-curation.png')}"><img src="{img('10-reopened.png')}"></div>""",
+ f"""<h3>Correction in place, and honest self-learning</h3><div class=two><img src="{img('10-reopened.png')}"><img src="{img('11-curation.png')}"></div>
+ <p class=small>selflearning_verify is a single-retrieval replay: its top hit was the ticket's own stored conversation and the quality score did not move. Independent check: 3 of 6 held-out paraphrases from fresh conversations reused this run's shared learnings.</p>""",
  """<h3>Built to be checked</h3><ul><li>Static replay of the real run: every Meko call with timestamp, agent and ids</li>
- <li>16 unit tests (Meko mocked) + 13-check live integration test with scrubbed evidence log</li>
+ <li>Ground truth isolated in eval/: rubric grader, labelled oracles; the pipeline never sees labels</li>
+ <li>31 unit tests (Meko + LLM provider mocked) + 13-check live integration test + 6 held-out probes, scrubbed evidence logs</li>
  <li>Key stays server-side; responses scrubbed of account ids; secret scan before commit</li>
- <li>Limits: synthetic data, simulated human engineer, thresholds tuned on dev runs, 0 real LLM calls (extraction mode)</li></ul>
+ <li>Limits: synthetic data, simulated oracle engineer/customer, shared datapack (namespace filter), thresholds tuned on dev runs, 0 real LLM calls</li></ul>
  <h3>Next</h3><ul><li>Plug in Zendesk/Intercom webhooks; LLM mode on by default</li><li>Datapack sharing per team; Claude Code / Cursor engineers on the same datapack</li></ul>
  <p class=small>github.com/song11071696/contextcon-meko · MIT</p>""",
 ]
@@ -63,8 +68,11 @@ async def main():
         b = await p.chromium.launch(); pg = await b.new_page()
         await pg.set_content(html); await pg.wait_for_timeout(500)
         await pg.pdf(path=os.path.join(ROOT, "docs", "NeverTwice-slides.pdf"), width="1280px", height="720px", print_background=True)
-        for i in range(len(slides)):
-            await pg.set_viewport_size({"width": 1280, "height": 720})
+        await pg.set_viewport_size({"width": 1280, "height": 720})
+        frames = os.path.join(ROOT, "media", "video", "frames"); os.makedirs(frames, exist_ok=True)
+        els = await pg.query_selector_all("div.s")
+        for i, el in enumerate(els):   # PNG per slide for the caption video
+            await el.screenshot(path=os.path.join(frames, f"slide-{i+1:02d}.png"))
         await b.close()
 asyncio.run(main())
 print("ok", len(slides), "slides")

@@ -12,13 +12,13 @@
   <h1>No support agent solves the same problem twice.</h1>
   <p class="lead">Three agents (an email bot, a chat bot and a Tier-2 solver) plus a curator share <b>one Meko datapack</b>.
   The first time an issue arrives it is investigated once (from the docs or by a human engineer); the fix is saved as memory with its full write-up as an artifact,
-  the curator promotes verified fixes to shared team knowledge, and later agents answer repeats in seconds (17 of 19 repeats in the recorded run; 2 still went to Tier-2, explained below).</p>
+  the curator promotes verified fixes to shared team knowledge, and later agents answer repeats from that shared memory (<span id="lead-reuse"></span>, explained below).</p>
   <p class="note" id="runmeta"></p>
   <h2>First occurrence vs repeat (recorded run, 32 synthetic tickets)</h2>
   <table id="fvr" class="grid"></table>
   <h2>Modelled comparison with two baselines on the same 32 tickets</h2>
   <table id="base" class="grid"></table>
-  <p class="note"><b>Measured vs modelled.</b> Real LLM calls in this run: 0 (extraction mode: answers were extracted from Meko results, no model was called). Measured: wall time, Meko calls, steps (= Meko calls + human hand-offs), Tier-2 escalations, human hand-offs (the engineer is simulated from fixture notes), reuse and accuracy against synthetic ground truth. Modelled/estimated: "LLM calls" (calls the pipeline would make in LLM mode) and prompt tokens (cl100k count of the prompt each approach would send; nothing was sent); both baselines were not executed. Human time is not inside wall time. See README &rarr; Results for method and caveats.</p>
+  <p class="note"><b>Measured, graded, modelled.</b> Real LLM calls in this run: 0 (extraction mode: answers were extracted from Meko results, no model was called). MEASURED: end-to-end wall time (incl. hand-off polling sleeps), time inside Meko calls, Meko calls, steps (= Meko calls + human hand-offs), Tier-2 escalations, human hand-offs, reuse hits. GRADED: each reply body is checked against an independent rubric of required key facts per issue (<code>eval/rubric.json</code>, never read by the pipeline; fix labels are not consulted). SIMULATED HUMANS (oracles that know the synthetic ground truth): the human engineer, and the customer who re-opens a reply that fails the rubric. MODELLED/ESTIMATED: "LLM calls" (calls the pipeline would make in LLM mode), prompt tokens (tokenizer count of the prompt each approach would send; nothing was sent) and both baselines (not executed). Human time is not inside wall time. See README &rarr; Results.</p>
   <h2>Meko surfaces used in this run</h2>
   <div id="calls" class="chips"></div>
 </section>
@@ -31,7 +31,7 @@
 
 <section id="tickets">
   <h1>Ticket stream</h1>
-  <p class="note">Day 1: email queue (nevertwice:triage-email). End of day 1: curator. Day 2: live chat (nevertwice:triage-chat), a different agent with no local state. Click a ticket.</p>
+  <p class="note">Day 1: email queue (nevertwice:triage-email). End of day 1: curator. Day 2: live chat (nevertwice:triage-chat), a different agent with no local state. "Issue" is the synthetic ground truth, shown here for the reader only; the pipeline never sees it. Click a ticket.</p>
   <table id="tix" class="grid clickable"></table>
   <div id="ticket-detail"></div>
 </section>

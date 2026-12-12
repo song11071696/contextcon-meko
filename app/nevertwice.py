@@ -526,15 +526,13 @@ class Desk:
         rows = log.get("rows") or log.get("results") or log.get("searches") or []
         report["low_searches"] = len(rows)
         if since:
-            def when(r):   # "Sat 2026-12-12 3:54 PM CST (UTC+08:00)" -> naive UTC
-                txt = str(r.get("searched_at", ""))
+            def when(r):   # Meko returns ISO 8601 (e.g. 2026-12-12T07:55:37.508+00:00) -> naive UTC; None if unparseable
+                txt = str(r.get("searched_at", "")).strip().replace("Z", "+00:00")
                 try:
-                    local = datetime.datetime.strptime(" ".join(txt.split()[:4]), "%a %Y-%m-%d %I:%M %p")
+                    d = datetime.datetime.fromisoformat(txt)
                 except ValueError:
                     return None
-                m = re.search(r"UTC([+-])(\d\d):(\d\d)", txt)
-                off = (1 if not m or m.group(1) == "+" else -1) * datetime.timedelta(hours=int(m.group(2)), minutes=int(m.group(3))) if m else datetime.timedelta(0)
-                return local - off
+                return d.astimezone(datetime.timezone.utc).replace(tzinfo=None) if d.tzinfo else d
             fresh = [r for r in rows if when(r) is None or when(r) >= since]
             report["low_searches_this_run"] = len(fresh)
             rows = fresh

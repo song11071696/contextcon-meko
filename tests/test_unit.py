@@ -251,6 +251,15 @@ class TestRouting(unittest.TestCase):
         blob = json.dumps(d.rec.events)
         self.assertNotIn("11111111-2222-3333-4444-555555555555", blob)
 
+    def test_curator_skips_log_rows_from_before_this_run(self):
+        import datetime
+        d = make_desk()
+        rows = [{"log_id": "OLD", "query": "q-old", "searched_at": "2026-12-12T07:55:37.508581+00:00"},
+                {"log_id": "NEW", "query": "q-new", "searched_at": "2026-12-12T13:40:00+00:00"}]
+        d.m.call = (lambda orig: (lambda tool, **a: {"rows": rows} if tool == "selflearning_query_log" else orig(tool, **a)))(d.m.call)
+        rep = d.curate("day 1", since=datetime.datetime(2026, 12, 12, 13, 32))
+        self.assertEqual(rep["low_searches_this_run"], 1); self.assertEqual([v["query"] for v in rep["verified"]], ["q-new"])
+
     def test_curator_promotes_verified_and_replays(self):
         d = make_desk()
         d.memories = {"m1": {"fix": "zebra-dpi", "source": "human", "ticket": "T-1"}, "m2": {"fix": "po-box", "source": "kb", "ticket": "T-2"}}

@@ -1,6 +1,7 @@
 import asyncio, sys
 from playwright.async_api import async_playwright
-URL = "file:///workspace/work/contextcon/web/index.html"
+import os, pathlib
+URL = pathlib.Path(os.path.dirname(os.path.abspath(__file__)), "..", "web", "index.html").resolve().as_uri()
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -11,6 +12,8 @@ async def main():
         await pg.screenshot(path="media/shots/01-overview.png")
         await pg.evaluate("window.scrollTo(0, document.querySelector('#fvr').previousElementSibling.getBoundingClientRect().top + window.scrollY - 64)"); await pg.wait_for_timeout(300)
         await pg.screenshot(path="media/shots/02-first-vs-repeat.png")
+        await pg.evaluate("window.scrollBy(0, 560)"); await pg.wait_for_timeout(300)
+        await pg.screenshot(path="media/shots/02b-graded-modelled.png")
         await pg.evaluate("window.scrollTo(0, document.querySelector('#base').previousElementSibling.getBoundingClientRect().top + window.scrollY - 64)"); await pg.wait_for_timeout(300)
         await pg.screenshot(path="media/shots/03-baselines.png")
         await pg.evaluate("document.querySelector('#trace').scrollIntoView()"); await pg.wait_for_timeout(300)

@@ -2,7 +2,7 @@
  "fix": "zebra-dpi",
  "title": "Blank labels on 300 dpi Zebra printers",
  "memory_ids": [
-  "255e1c4c-2643-49fc-a672-99078da9818a"
+  "82a1d2fa-01e4-43ec-8d96-2f8de83080f0"
  ],
  "first": {
   "id": "T-102",
@@ -11,10 +11,16 @@
   "answer": "Hi Bluebird Books, Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD420/ZD620 units set to 300 dpi print a blank or tiny label. Fix: pass label_dpi=300 when creating ZPL labels (supported since API 2026-09), or switch the printer back to 203 dpi in the driver. PDF labels are not affected.",
   "route": "escalate",
   "via": "human",
-  "wall_ms": 12000,
+  "wall_ms": 11096,
+  "meko_ms": 8085,
+  "handoff_sleep_ms": 3000,
+  "meko_calls": 13,
+  "extra_polls": 3,
   "steps": 14,
   "prompt_tokens": 0,
-  "human": true
+  "human": true,
+  "first_contact_correct": true,
+  "correct": true
  },
  "reuse": {
   "id": "T-201",
@@ -25,11 +31,18 @@
   "via": "shared",
   "reuse_score": 0.997,
   "reused_from": "nevertwice:solver",
-  "wall_ms": 3815,
+  "reused_learning_ticket": "T-102",
+  "reuse_issue_match": true,
+  "wall_ms": 3655,
+  "meko_ms": 3649,
+  "handoff_sleep_ms": 0,
+  "meko_calls": 5,
   "steps": 5,
   "prompt_tokens": 144,
   "human": false,
-  "artifact_bytes": 747
+  "artifact_bytes": 722,
+  "first_contact_correct": true,
+  "correct": true
  },
  "stages": [
   {
@@ -38,39 +51,39 @@
    "agent": "nevertwice:triage-email",
    "events": [
     {
-     "seq": 14,
-     "t": 1797061978.695,
-     "ts": "2026-12-12T07:52:58.694+00:00",
+     "seq": 15,
+     "t": 1797082373.982,
+     "ts": "2026-12-12T13:32:53.982+00:00",
      "tool": "conversation_create",
-     "ms": 360,
+     "ms": 372,
      "agent": "nevertwice:triage-email",
      "actor": "nevertwice:triage-email",
      "ticket": "T-102",
      "args": {
       "agent_id": "nevertwice:triage-email",
       "title": "T-102 Bluebird Books",
-      "metadata": "{\"ticket\": \"T-102\", \"channel\": \"email\"}",
+      "metadata": "{\"ticket\": \"T-102\", \"channel\": \"email\", \"ns\": \"run-20261212-133235\"}",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
      "ids": {
       "id": [
-       "a050075cc69e407c846adce4ce1b6647"
+       "8759d1b312584f8a828c990411b495d7"
       ]
      },
-     "result": "{\"id\": \"a050075cc69e407c846adce4ce1b6647\", \"agent_id\": \"nevertwice:triage-email\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"T-102 Bluebird Books\", \"metadata\": {\"ticket\": \"T-102\", \"channel\": \"email\"}, \"created_at\": \"2026-12-12T07:52:58.722709+00:00\", \"updated_at\": \"2026-12-12T07:52:58.722709+00:00\"}"
+     "result": "{\"id\": \"8759d1b312584f8a828c990411b495d7\", \"agent_id\": \"nevertwice:triage-email\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"T-102 Bluebird Books\", \"metadata\": {\"ticket\": \"T-102\", \"channel\": \"email\", \"ns\": \"run-20261212-133235\"}, \"created_at\": \"2026-12-12T13:32:54.707220+00:00\", \"updated_at\": \"2026-12-12T13:32:54.707220+00:00\"}"
     },
     {
-     "seq": 15,
-     "t": 1797061979.962,
-     "ts": "2026-12-12T07:52:59.962+00:00",
+     "seq": 16,
+     "t": 1797082375.628,
+     "ts": "2026-12-12T13:32:55.628+00:00",
      "tool": "context_search",
-     "ms": 1267,
+     "ms": 1645,
      "agent": "nevertwice:triage-email",
      "actor": "nevertwice:triage-email",
      "ticket": "T-102",
      "args": {
       "query": "Since we replaced our printers with new Zebra ZD620 (300dpi) the shipping labels come out completely blank. Old printers were fine. Same ZPL code.",
-      "conversation_id": "a050075cc69e407c846adce4ce1b6647",
+      "conversation_id": "8759d1b312584f8a828c990411b495d7",
       "agent_id": "nevertwice:triage-email",
       "limit": "3",
       "prompt": "Since we replaced our printers with new Zebra ZD620 (300dpi) the shipping labels come out completely blank. Old printers were fine. Same ZPL code.",
@@ -78,52 +91,49 @@
      },
      "ids": {
       "id": [
-       "e23fd09d-4e81-5634-8631-5b0d9ef5c51b",
-       "acba2aab-203d-4e52-8ef6-29da293cf8d0"
-      ],
-      "document_id": [
-       "3680bab9-9e19-489a-a778-e882fe18bb69"
+       "17c3da93-94a3-4408-a6f3-d5dd44c04ebf",
+       "55ed046a-27ec-45f7-bb3e-7e1f22fa9fd3"
       ]
      },
-     "result": "{\"results\": {\"knowledge_base\": [{\"id\": \"e23fd09d-4e81-5634-8631-5b0d9ef5c51b\", \"chunk_text\": \"Section: Parcelly API - Rates and labels > Label formats\\n\\nlabel_format can be PDF (default, 4x6 in), PNG, or ZPL (for Zebra thermal printers). PDF labels printed on A4/Letter paper are scaled; use \\\"actual size\\\" in the print dialog.\", \"document_id\": \"3680bab9-9e19-489a-a778-e882fe18bb69\", \"metadata_filters\": {}, \"distance\": 0.42601409504150656, \"match_type\": \"hybrid\", \"rank\": 0.024556315, \"rerank_score\": 0.150857607940791}], \"memory\": [{\"id\": \"acba2aab-203d-4e52-8ef6-29da293cf8d0\", \"memory\": \"[fix:webhook-raw-body] [source:kb] [ticket:T-101] [artifact:3df5067d53c84c8727560be54c8efd99928550cffc5a1fa37ff69fa2d0cb95e6] RESOLVED - Webhook signature fails because body is parsed before HMAC. Symptom: Our webhook endpoint (Node/Express) rejects every Parcelly event with 'signature mismatch'. We copied the whsec secret correctly. What are we doing wrong? Resolution: Each webhook carries a Parcelly-Signature header: t=<timestamp>,v1=<hex hmac>. In Express use express.raw({type: 'application/json'}) on the webhook route; in Flask use request.get_data(); in Django use request.body. A second cause is using the signing secret of another endpoint. (Source: Parcelly API - Webhooks > Verifying signatures)\", \"hash\": \"0a880aa75f74b0262dd00eb263335591\", \"metadata\": {\"kind\": \"resolution\", \"fix_id\": \"webhook-raw-body\", \"source\": \"kb\", \"ticket\": \"T-101\", \"artifact_hash\": \"3df5067d53c84c8727560be54c8efd..."
+     "result": "{\"results\": {\"knowledge_base\": [], \"memory\": [{\"id\": \"17c3da93-94a3-4408-a6f3-d5dd44c04ebf\", \"memory\": \"[ns:run-20261212-133235] [fix:webhook-raw-body] [source:human] [ticket:T-101] RESOLVED - Webhook signature fails because body is parsed before HMAC. Symptom: Our webhook endpoint (Node/Express) rejects every Parcelly event with 'signature mismatch'. We copied the whsec secret correctly. What are we doing wrong? Resolution: Your framework parses and re-serialises the JSON before you compute the HMAC, so the bytes differ from what we signed. Compute the signature over the raw request bytes (express.raw, request.get_data(), request.body).\", \"hash\": \"68d4f47a3d6cb3c81ebac5f353a49000\", \"metadata\": {\"ns\": \"run-20261212-133235\", \"kind\": \"resolution\", \"fix_id\": \"kb:parcelly-api-webhooks-verifying-signatures\", \"source\": \"kb\", \"ticket\": \"T-101\", \"artifact_hash\": \"b3ffe2f4ac100b0d11873fc2c531db5b786eb6946ef5ac26b850e425fcae5439\", \"meko_datapack_id\": \"fc003314-d9fc-49c9-8515-0a1afdcf24b1\"}, \"score\": 0.2485960243426717, \"created_at\": \"2026-12-12T13:32:42.584448+00:00\", \"updated_at\": \"2026-12-12T13:32:50.517294+00:00\", \"raw_similarity_score\": 0.2485960243426717, \"user_id\": \"<redacted>\", \"agent_id\": \"nevertwice:solver\", \"run_id\": \"1dab9fe034df48ee8234c66404e69a42\", \"role\": \"user\"}, {\"id\": \"55ed046a-27ec-45f7-bb3e-7e1f22fa9fd3\", \"memory\": \"[fix:auth-clock-skew] [source:kb] [ticket:T-204] [artifact:375b2aef6f45b380b35b24ef84dd38695562210653a17d5882f010ba17cef432] RESOLVED - HMAC signature_e..."
     },
     {
-     "seq": 16,
-     "t": 1797061980.763,
-     "ts": "2026-12-12T07:53:00.762+00:00",
+     "seq": 17,
+     "t": 1797082376.605,
+     "ts": "2026-12-12T13:32:56.604+00:00",
      "tool": "knowledgebase_search",
-     "ms": 800,
+     "ms": 975,
      "agent": "nevertwice:triage-email",
      "actor": "nevertwice:triage-email",
      "ticket": "T-102",
      "args": {
       "query": "Since we replaced our printers with new Zebra ZD620 (300dpi) the shipping labels come out completely blank. Old printers were fine. Same ZPL code.",
-      "conversation_id": "a050075cc69e407c846adce4ce1b6647",
+      "conversation_id": "8759d1b312584f8a828c990411b495d7",
       "agent_id": "nevertwice:triage-email",
-      "limit": "3",
+      "limit": "8",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
      "ids": {
       "id": [
-       "e23fd09d-4e81-5634-8631-5b0d9ef5c51b"
+       "4f84fed5-743e-49d9-a8ed-14f2a8b5bb53"
       ],
       "document_id": [
-       "3680bab9-9e19-489a-a778-e882fe18bb69"
+       "c19c511b-3f46-4136-ba2c-8b9e82d5c15c"
       ]
      },
-     "result": "{\"results\": [{\"id\": \"e23fd09d-4e81-5634-8631-5b0d9ef5c51b\", \"chunk_text\": \"Section: Parcelly API - Rates and labels > Label formats\\n\\nlabel_format can be PDF (default, 4x6 in), PNG, or ZPL (for Zebra thermal printers). PDF labels printed on A4/Letter paper are scaled; use \\\"actual size\\\" in the print dialog.\", \"document_id\": \"3680bab9-9e19-489a-a778-e882fe18bb69\", \"metadata_filters\": {}, \"distance\": 0.42601409504150656, \"match_type\": \"hybrid\", \"rank\": 0.024556315, \"rerank_score\": 0.150857607940791}], \"count\": 1}"
+     "result": "{\"results\": [{\"id\": \"4f84fed5-743e-49d9-a8ed-14f2a8b5bb53\", \"chunk_text\": \"[fix:zebra-dpi] [source:human] [ticket:T-102] [artifact:6e421a608cfe0a7ade9458f118d305d5dc290c1938fe4b5403b6024147a669d3] RESOLVED - Blank labels on 300 dpi Zebra printers. Symptom: Since we replaced our printers with new Zebra ZD620 (300dpi) the shipping labels come out completely blank. Old printers were fine. Same ZPL code. Resolution: Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD420/ZD620 units set to 300 dpi print a blank or tiny label. Fix: pass label_dpi=300 when creating ZPL labels (supported since API 2026-09), or switch the printer back to 203 dpi in the driver. PDF labels are not affected.\", \"document_id\": \"c19c511b-3f46-4136-ba2c-8b9e82d5c15c\", \"metadata_filters\": {\"source\": \"memory\", \"agent_id\": \"nevertwice:solver\", \"memory_id\": \"255e1c4c-2643-49fc-a672-99078da9818a\"}, \"rank\": 0.070270374, \"distance\": 1.0177942448626796, \"match_type\": \"keyword\", \"rerank_score\": 0.9998808702498396}], \"count\": 1}"
     },
     {
-     "seq": 17,
-     "t": 1797061981.585,
-     "ts": "2026-12-12T07:53:01.584+00:00",
+     "seq": 18,
+     "t": 1797082377.459,
+     "ts": "2026-12-12T13:32:57.458+00:00",
      "tool": "conversation_add_message",
-     "ms": 821,
+     "ms": 853,
      "agent": "nevertwice:triage-email",
      "actor": "nevertwice:triage-email",
      "ticket": "T-102",
      "args": {
-      "conversation_id": "a050075cc69e407c846adce4ce1b6647",
+      "conversation_id": "8759d1b312584f8a828c990411b495d7",
       "agent_id": "nevertwice:triage-email",
       "input": "Since we replaced our printers with new Zebra ZD620 (300dpi) the shipping labels come out completely blank. Old printers were fine. Same ZPL code.",
       "output": "Escalated to Tier-2 (nevertwice:solver).",
@@ -134,13 +144,13 @@
      },
      "ids": {
       "message_id": [
-       "af60e1f77b6d6f38c73d2a61e186028c"
+       "df72c7325f0bd1ad9a652ab4c6fc37e9"
       ],
       "conversation_id": [
-       "a050075cc69e407c846adce4ce1b6647"
+       "8759d1b312584f8a828c990411b495d7"
       ]
      },
-     "result": "{\"status\": \"accepted\", \"message_id\": \"af60e1f77b6d6f38c73d2a61e186028c\", \"conversation_id\": \"a050075cc69e407c846adce4ce1b6647\"}"
+     "result": "{\"status\": \"accepted\", \"message_id\": \"df72c7325f0bd1ad9a652ab4c6fc37e9\", \"conversation_id\": \"8759d1b312584f8a828c990411b495d7\"}"
     }
    ]
   },
@@ -150,209 +160,209 @@
    "agent": "nevertwice:solver",
    "events": [
     {
-     "seq": 18,
-     "t": 1797061982.145,
-     "ts": "2026-12-12T07:53:02.145+00:00",
-     "tool": "conversation_get",
-     "ms": 560,
-     "agent": "nevertwice:triage-email",
-     "actor": "nevertwice:solver",
-     "ticket": "T-102",
-     "args": {
-      "conversation_id": "a050075cc69e407c846adce4ce1b6647",
-      "agent_id": "nevertwice:triage-email",
-      "include_messages": "true",
-      "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
-     },
-     "ids": {
-      "id": [
-       "a050075cc69e407c846adce4ce1b6647"
-      ]
-     },
-     "result": "{\"id\": \"a050075cc69e407c846adce4ce1b6647\", \"agent_id\": \"nevertwice:triage-email\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"T-102 Bluebird Books\", \"metadata\": \"{'ticket': 'T-102', 'channel': 'email'}\", \"created_at\": \"2026-12-12 07:52:58.722000+00:00\", \"updated_at\": \"2026-12-12 07:53:00.030000+00:00\", \"message_count\": 0, \"messages\": []}"
-    },
-    {
      "seq": 19,
-     "t": 1797061984.061,
-     "ts": "2026-12-12T07:53:04.061+00:00",
-     "tool": "conversation_get",
-     "ms": 415,
-     "agent": "nevertwice:triage-email",
-     "actor": "nevertwice:solver",
-     "ticket": "T-102",
-     "args": {
-      "conversation_id": "a050075cc69e407c846adce4ce1b6647",
-      "agent_id": "nevertwice:triage-email",
-      "include_messages": "true",
-      "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
-     },
-     "ids": {
-      "id": [
-       "a050075cc69e407c846adce4ce1b6647"
-      ]
-     },
-     "result": "{\"id\": \"a050075cc69e407c846adce4ce1b6647\", \"agent_id\": \"nevertwice:triage-email\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"T-102 Bluebird Books\", \"metadata\": \"{'ticket': 'T-102', 'channel': 'email'}\", \"created_at\": \"2026-12-12 07:52:58.722000+00:00\", \"updated_at\": \"2026-12-12 07:53:02.147000+00:00\", \"message_count\": 0, \"messages\": []}"
-    },
-    {
-     "seq": 20,
-     "t": 1797061986.014,
-     "ts": "2026-12-12T07:53:06.013+00:00",
-     "tool": "conversation_get",
-     "ms": 452,
-     "agent": "nevertwice:triage-email",
-     "actor": "nevertwice:solver",
-     "ticket": "T-102",
-     "args": {
-      "conversation_id": "a050075cc69e407c846adce4ce1b6647",
-      "agent_id": "nevertwice:triage-email",
-      "include_messages": "true",
-      "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
-     },
-     "ids": {
-      "id": [
-       "a050075cc69e407c846adce4ce1b6647"
-      ]
-     },
-     "result": "{\"id\": \"a050075cc69e407c846adce4ce1b6647\", \"agent_id\": \"nevertwice:triage-email\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"T-102 Bluebird Books\", \"metadata\": \"{'ticket': 'T-102', 'channel': 'email'}\", \"created_at\": \"2026-12-12 07:52:58.722000+00:00\", \"updated_at\": \"2026-12-12 07:53:02.147000+00:00\", \"message_count\": 0, \"messages\": []}"
-    },
-    {
-     "seq": 21,
-     "t": 1797061987.955,
-     "ts": "2026-12-12T07:53:07.955+00:00",
-     "tool": "conversation_get",
-     "ms": 441,
-     "agent": "nevertwice:triage-email",
-     "actor": "nevertwice:solver",
-     "ticket": "T-102",
-     "args": {
-      "conversation_id": "a050075cc69e407c846adce4ce1b6647",
-      "agent_id": "nevertwice:triage-email",
-      "include_messages": "true",
-      "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
-     },
-     "ids": {
-      "id": [
-       "a050075cc69e407c846adce4ce1b6647"
-      ],
-      "message_id": [
-       "af60e1f77b6d6f38c73d2a61e186028c"
-      ],
-      "conversation_id": [
-       "a050075cc69e407c846adce4ce1b6647"
-      ]
-     },
-     "result": "{\"id\": \"a050075cc69e407c846adce4ce1b6647\", \"agent_id\": \"nevertwice:triage-email\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"T-102 Bluebird Books\", \"metadata\": \"{'ticket': 'T-102', 'channel': 'email'}\", \"created_at\": \"2026-12-12 07:52:58.722000+00:00\", \"updated_at\": \"2026-12-12 07:53:04.060000+00:00\", \"message_count\": 1, \"messages\": [{\"message_id\": \"af60e1f77b6d6f38c73d2a61e186028c\", \"conversation_id\": \"a050075cc69e407c846adce4ce1b6647\", \"input\": \"Since we replaced our printers with new Zebra ZD620 (300dpi) the shipping labels come out completely blank. Old printers were fine. Same ZPL code.\", \"output\": \"Escalated to Tier-2 (nevertwice:solver).\", \"reasoning\": \"No verified learning in memory or shared knowledge matches this symptom; needs investigation.\", \"plan\": [\"Search memory, knowledge and past conversations\", \"Find no reusable resolution\", \"Hand off to Tier-2 with search results\"], \"metadata\": {\"route\": \"escalate\"}, \"created_at\": \"2026-12-12 07:53:01.502000+00:00\"}]}"
-    },
-    {
-     "seq": 22,
-     "t": 1797061988.316,
-     "ts": "2026-12-12T07:53:08.316+00:00",
+     "t": 1797082377.815,
+     "ts": "2026-12-12T13:32:57.815+00:00",
      "tool": "conversation_create",
-     "ms": 360,
+     "ms": 355,
      "agent": "nevertwice:solver",
      "actor": "nevertwice:solver",
      "ticket": "T-102",
      "args": {
       "agent_id": "nevertwice:solver",
       "title": "Investigate T-102",
-      "metadata": "{\"ticket\": \"T-102\", \"handoff_from\": \"a050075cc69e407c846adce4ce1b6647\"}",
+      "metadata": "{\"ticket\": \"T-102\", \"handoff_from\": \"8759d1b312584f8a828c990411b495d7\", \"ns\": \"run-20261212-133235\"}",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
      "ids": {
       "id": [
-       "c19c511b3f464136ba2c8b9e82d5c15c"
+       "ad6aa9402f2c40649099cc2a0a23d242"
       ]
      },
-     "result": "{\"id\": \"c19c511b3f464136ba2c8b9e82d5c15c\", \"agent_id\": \"nevertwice:solver\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"Investigate T-102\", \"metadata\": {\"ticket\": \"T-102\", \"handoff_from\": \"a050075cc69e407c846adce4ce1b6647\"}, \"created_at\": \"2026-12-12T07:53:08.350627+00:00\", \"updated_at\": \"2026-12-12T07:53:08.350627+00:00\"}"
+     "result": "{\"id\": \"ad6aa9402f2c40649099cc2a0a23d242\", \"agent_id\": \"nevertwice:solver\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"Investigate T-102\", \"metadata\": {\"ticket\": \"T-102\", \"handoff_from\": \"8759d1b312584f8a828c990411b495d7\", \"ns\": \"run-20261212-133235\"}, \"created_at\": \"2026-12-12T13:32:58.543438+00:00\", \"updated_at\": \"2026-12-12T13:32:58.543438+00:00\"}"
     },
     {
-     "seq": 23,
-     "t": 1797061988.627,
-     "ts": "2026-12-12T07:53:08.627+00:00",
+     "seq": 20,
+     "t": 1797082378.226,
+     "ts": "2026-12-12T13:32:58.226+00:00",
      "tool": "artifact_put",
-     "ms": 310,
+     "ms": 410,
      "agent": "nevertwice:solver",
      "actor": "nevertwice:solver",
      "ticket": "T-102",
      "args": {
       "filename": "resolution-T-102.md",
-      "content_base64": "<996 b64 chars>",
+      "content_base64": "<964 b64 chars>",
       "content_type": "text/markdown",
-      "conversation_id": "c19c511b3f464136ba2c8b9e82d5c15c",
+      "conversation_id": "ad6aa9402f2c40649099cc2a0a23d242",
       "agent_id": "nevertwice:solver",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
      "ids": {
       "content_hash": [
-       "6e421a608cfe0a7ade9458f118d305d5dc290c1938fe4b5403b6024147a669d3"
+       "64742157ee8bfe666b2e38a1321d69487e16d8dfe2d31b518e2db4fc739dc143"
       ]
      },
-     "result": "{\"artifact_id\": \"e0bd9aac-2235-4964-b2fe-6aebb4012839\", \"content_hash\": \"6e421a608cfe0a7ade9458f118d305d5dc290c1938fe4b5403b6024147a669d3\", \"filename\": \"resolution-T-102.md\", \"content_type\": \"text/markdown\", \"size_bytes\": 747, \"stored_in\": \"db\"}"
+     "result": "{\"artifact_id\": \"49518436-4a7e-41b9-9a74-006cf138df28\", \"content_hash\": \"64742157ee8bfe666b2e38a1321d69487e16d8dfe2d31b518e2db4fc739dc143\", \"filename\": \"resolution-T-102.md\", \"content_type\": \"text/markdown\", \"size_bytes\": 722, \"stored_in\": \"db\"}"
     },
     {
-     "seq": 24,
-     "t": 1797061989.182,
-     "ts": "2026-12-12T07:53:09.181+00:00",
+     "seq": 21,
+     "t": 1797082378.911,
+     "ts": "2026-12-12T13:32:58.910+00:00",
      "tool": "memory_add",
-     "ms": 554,
+     "ms": 684,
      "agent": "nevertwice:solver",
      "actor": "nevertwice:solver",
      "ticket": "T-102",
      "args": {
-      "text": "[fix:zebra-dpi] [source:human] [ticket:T-102] [artifact:6e421a608cfe0a7ade9458f118d305d5dc290c1938fe4b5403b6024147a669d3] RESOLVED - Blank labels on 300 dpi Zebra printers. Symptom: Since we replaced ...",
-      "conversation_id": "c19c511b3f464136ba2c8b9e82d5c15c",
+      "text": "[ns:run-20261212-133235] [fix:zebra-dpi] [source:human] [ticket:T-102] [artifact:64742157ee8bfe666b2e38a1321d69487e16d8dfe2d31b518e2db4fc739dc143] RESOLVED - Blank labels on 300 dpi Zebra printers. Sy...",
+      "conversation_id": "ad6aa9402f2c40649099cc2a0a23d242",
       "agent_id": "nevertwice:solver",
-      "metadata": "{\"kind\": \"resolution\", \"fix_id\": \"zebra-dpi\", \"source\": \"human\", \"ticket\": \"T-102\", \"artifact_hash\": \"6e421a608cfe0a7ade9458f118d305d5dc290c1938fe4b5403b6024147a669d3\"}",
+      "metadata": "{\"kind\": \"resolution\", \"fix_id\": \"zebra-dpi\", \"source\": \"human\", \"ticket\": \"T-102\", \"artifact_hash\": \"64742157ee8bfe666b2e38a1321d69487e16d8dfe2d31b518e2db4fc739dc143\", \"ns\": \"run-20261212-133235\"}",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
      "ids": {
       "id": [
-       "255e1c4c-2643-49fc-a672-99078da9818a"
+       "82a1d2fa-01e4-43ec-8d96-2f8de83080f0"
       ]
      },
-     "result": "{\"results\": [{\"id\": \"255e1c4c-2643-49fc-a672-99078da9818a\", \"memory\": \"[fix:zebra-dpi] [source:human] [ticket:T-102] [artifact:6e421a608cfe0a7ade9458f118d305d5dc290c1938fe4b5403b6024147a669d3] RESOLVED - Blank labels on 300 dpi Zebra printers. Symptom: Since we replaced our printers with new Zebra ZD620 (300dpi) the shipping labels come out completely blank. Old printers were fine. Same ZPL code. Resolution: Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD420/ZD620 units set to 300 dpi print a blank or tiny label. Fix: pass label_dpi=300 when creating ZPL labels (supported since API 2026-09), or switch the printer back to 203 dpi in the driver. PDF labels are not affected.\", \"event\": \"ADD\", \"actor_id\": \"<redacted>\", \"role\": \"user\"}]}"
+     "result": "{\"results\": [{\"id\": \"82a1d2fa-01e4-43ec-8d96-2f8de83080f0\", \"memory\": \"[ns:run-20261212-133235] [fix:zebra-dpi] [source:human] [ticket:T-102] [artifact:64742157ee8bfe666b2e38a1321d69487e16d8dfe2d31b518e2db4fc739dc143] RESOLVED - Blank labels on 300 dpi Zebra printers. Symptom: Since we replaced our printers with new Zebra ZD620 (300dpi) the shipping labels come out completely blank. Old printers were fine. Same ZPL code. Resolution: Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD420/ZD620 units set to 300 dpi print a blank or tiny label. Fix: pass label_dpi=300 when creating ZPL labels (supported since API 2026-09), or switch the printer back to 203 dpi in the driver. PDF labels are not affected.\", \"event\": \"ADD\", \"actor_id\": \"<redacted>\", \"role\": \"user\"}]}"
+    },
+    {
+     "seq": 22,
+     "t": 1797082379.492,
+     "ts": "2026-12-12T13:32:59.492+00:00",
+     "tool": "conversation_get",
+     "ms": 581,
+     "agent": "nevertwice:triage-email",
+     "actor": "nevertwice:solver",
+     "ticket": "T-102",
+     "args": {
+      "conversation_id": "8759d1b312584f8a828c990411b495d7",
+      "agent_id": "nevertwice:triage-email",
+      "include_messages": "true",
+      "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
+     },
+     "ids": {
+      "id": [
+       "8759d1b312584f8a828c990411b495d7"
+      ]
+     },
+     "result": "{\"id\": \"8759d1b312584f8a828c990411b495d7\", \"agent_id\": \"nevertwice:triage-email\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"T-102 Bluebird Books\", \"metadata\": \"{'ticket': 'T-102', 'channel': 'email', 'ns': 'run-20261212-133235'}\", \"created_at\": \"2026-12-12 13:32:54.706000+00:00\", \"updated_at\": \"2026-12-12 13:32:58.594000+00:00\", \"message_count\": 0, \"messages\": []}"
+    },
+    {
+     "seq": 23,
+     "t": 1797082380.462,
+     "ts": "2026-12-12T13:33:00.461+00:00",
+     "tool": "conversation_get",
+     "ms": 469,
+     "agent": "nevertwice:triage-email",
+     "actor": "nevertwice:solver",
+     "ticket": "T-102",
+     "args": {
+      "conversation_id": "8759d1b312584f8a828c990411b495d7",
+      "agent_id": "nevertwice:triage-email",
+      "include_messages": "true",
+      "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
+     },
+     "ids": {
+      "id": [
+       "8759d1b312584f8a828c990411b495d7"
+      ]
+     },
+     "result": "{\"id\": \"8759d1b312584f8a828c990411b495d7\", \"agent_id\": \"nevertwice:triage-email\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"T-102 Bluebird Books\", \"metadata\": \"{'ticket': 'T-102', 'channel': 'email', 'ns': 'run-20261212-133235'}\", \"created_at\": \"2026-12-12 13:32:54.706000+00:00\", \"updated_at\": \"2026-12-12 13:32:58.594000+00:00\", \"message_count\": 0, \"messages\": []}"
+    },
+    {
+     "seq": 24,
+     "t": 1797082381.896,
+     "ts": "2026-12-12T13:33:01.896+00:00",
+     "tool": "conversation_get",
+     "ms": 434,
+     "agent": "nevertwice:triage-email",
+     "actor": "nevertwice:solver",
+     "ticket": "T-102",
+     "args": {
+      "conversation_id": "8759d1b312584f8a828c990411b495d7",
+      "agent_id": "nevertwice:triage-email",
+      "include_messages": "true",
+      "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
+     },
+     "ids": {
+      "id": [
+       "8759d1b312584f8a828c990411b495d7"
+      ]
+     },
+     "result": "{\"id\": \"8759d1b312584f8a828c990411b495d7\", \"agent_id\": \"nevertwice:triage-email\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"T-102 Bluebird Books\", \"metadata\": \"{'ticket': 'T-102', 'channel': 'email', 'ns': 'run-20261212-133235'}\", \"created_at\": \"2026-12-12 13:32:54.706000+00:00\", \"updated_at\": \"2026-12-12 13:33:01.099000+00:00\", \"message_count\": 0, \"messages\": []}"
     },
     {
      "seq": 25,
-     "t": 1797061989.944,
-     "ts": "2026-12-12T07:53:09.943+00:00",
+     "t": 1797082383.853,
+     "ts": "2026-12-12T13:33:03.852+00:00",
+     "tool": "conversation_get",
+     "ms": 456,
+     "agent": "nevertwice:triage-email",
+     "actor": "nevertwice:solver",
+     "ticket": "T-102",
+     "args": {
+      "conversation_id": "8759d1b312584f8a828c990411b495d7",
+      "agent_id": "nevertwice:triage-email",
+      "include_messages": "true",
+      "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
+     },
+     "ids": {
+      "id": [
+       "8759d1b312584f8a828c990411b495d7"
+      ],
+      "message_id": [
+       "df72c7325f0bd1ad9a652ab4c6fc37e9"
+      ],
+      "conversation_id": [
+       "8759d1b312584f8a828c990411b495d7"
+      ]
+     },
+     "result": "{\"id\": \"8759d1b312584f8a828c990411b495d7\", \"agent_id\": \"nevertwice:triage-email\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"T-102 Bluebird Books\", \"metadata\": \"{'ticket': 'T-102', 'channel': 'email', 'ns': 'run-20261212-133235'}\", \"created_at\": \"2026-12-12 13:32:54.706000+00:00\", \"updated_at\": \"2026-12-12 13:33:01.099000+00:00\", \"message_count\": 1, \"messages\": [{\"message_id\": \"df72c7325f0bd1ad9a652ab4c6fc37e9\", \"conversation_id\": \"8759d1b312584f8a828c990411b495d7\", \"input\": \"Since we replaced our printers with new Zebra ZD620 (300dpi) the shipping labels come out completely blank. Old printers were fine. Same ZPL code.\", \"output\": \"Escalated to Tier-2 (nevertwice:solver).\", \"reasoning\": \"No verified learning in memory or shared knowledge matches this symptom; needs investigation.\", \"plan\": [\"Search memory, knowledge and past conversations\", \"Find no reusable resolution\", \"Hand off to Tier-2 with search results\"], \"metadata\": {\"route\": \"escalate\"}, \"created_at\": \"2026-12-12 13:32:58.060000+00:00\"}]}"
+    },
+    {
+     "seq": 26,
+     "t": 1797082384.298,
+     "ts": "2026-12-12T13:33:04.297+00:00",
      "tool": "conversation_add_message",
-     "ms": 761,
+     "ms": 444,
      "agent": "nevertwice:solver",
      "actor": "nevertwice:solver",
      "ticket": "T-102",
      "args": {
-      "conversation_id": "c19c511b3f464136ba2c8b9e82d5c15c",
+      "conversation_id": "ad6aa9402f2c40649099cc2a0a23d242",
       "agent_id": "nevertwice:solver",
       "input": "Since we replaced our printers with new Zebra ZD620 (300dpi) the shipping labels come out completely blank. Old printers were fine. Same ZPL code.",
       "output": "Hi Bluebird Books, Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD420/ZD620 units set to 300 dpi print a blank or tiny label. Fix: pass label_dpi=300 when creating ZPL labels (supp...",
-      "reasoning": "Best KB passage was too weak (0.15 < 0.5); the KB does not cover this. Escalated to a human engineer once, and the verified fix is saved so no one has to solve it again.",
+      "reasoning": "Best KB passage was too weak (0.00 < 0.5); the KB does not cover this. Escalated to a human engineer once, and the verified fix is saved so no one has to solve it again. Hand-off read (1 Tier-1 turn(s...",
       "plan": "[\"Read triage hand-off conversation\", \"Pick best knowledge passage or escalate to human\", \"Save resolution as memory + artifact\", \"Reply to merchant\"]",
       "metadata": "{\"route\": \"human\", \"fix_id\": \"zebra-dpi\", \"handoff_turns\": 1}",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
      "ids": {
       "message_id": [
-       "d214ed8c6e6e8667763378ccb7b0a525"
+       "3de04318385ea4aa97a3f287d8e8e6c0"
       ],
       "conversation_id": [
-       "c19c511b3f464136ba2c8b9e82d5c15c"
+       "ad6aa9402f2c40649099cc2a0a23d242"
       ]
      },
-     "result": "{\"status\": \"accepted\", \"message_id\": \"d214ed8c6e6e8667763378ccb7b0a525\", \"conversation_id\": \"c19c511b3f464136ba2c8b9e82d5c15c\"}"
+     "result": "{\"status\": \"accepted\", \"message_id\": \"3de04318385ea4aa97a3f287d8e8e6c0\", \"conversation_id\": \"ad6aa9402f2c40649099cc2a0a23d242\"}"
     },
     {
-     "seq": 26,
-     "t": 1797061990.334,
-     "ts": "2026-12-12T07:53:10.334+00:00",
+     "seq": 27,
+     "t": 1797082384.705,
+     "ts": "2026-12-12T13:33:04.705+00:00",
      "tool": "track_token_usage",
-     "ms": 389,
+     "ms": 407,
      "agent": "nevertwice:solver",
      "actor": "nevertwice:solver",
      "ticket": "T-102",
      "args": {
-      "conversation_id": "c19c511b3f464136ba2c8b9e82d5c15c",
-      "name": "Context assembled (prompt tokens, counted with cl100k)",
+      "conversation_id": "ad6aa9402f2c40649099cc2a0a23d242",
+      "name": "ESTIMATE: context assembled (cl100k_base count), no model called",
       "input_tokens": "0",
       "output_tokens": "0",
       "model": "extractive-no-llm",
@@ -369,11 +379,11 @@
    "agent": "nevertwice:curator",
    "events": [
     {
-     "seq": 166,
-     "t": 1797062123.069,
-     "ts": "2026-12-12T07:55:23.069+00:00",
+     "seq": 185,
+     "t": 1797082529.048,
+     "ts": "2026-12-12T13:35:29.047+00:00",
      "tool": "conversation_create",
-     "ms": 391,
+     "ms": 372,
      "agent": "nevertwice:curator",
      "actor": "nevertwice:curator",
      "ticket": "curator:end of day 1",
@@ -384,54 +394,54 @@
      },
      "ids": {
       "id": [
-       "1b3a16e385ee4df8bd4323384ed4fe95"
+       "bc66343e70a94b1282e606f2474f828c"
       ]
      },
-     "result": "{\"id\": \"1b3a16e385ee4df8bd4323384ed4fe95\", \"agent_id\": \"nevertwice:curator\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"Curation end of day 1\", \"metadata\": {}, \"created_at\": \"2026-12-12T07:55:23.062912+00:00\", \"updated_at\": \"2026-12-12T07:55:23.062912+00:00\"}"
+     "result": "{\"id\": \"bc66343e70a94b1282e606f2474f828c\", \"agent_id\": \"nevertwice:curator\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"Curation end of day 1\", \"metadata\": {}, \"created_at\": \"2026-12-12T13:35:29.768774+00:00\", \"updated_at\": \"2026-12-12T13:35:29.768774+00:00\"}"
     },
     {
-     "seq": 167,
-     "t": 1797062123.609,
-     "ts": "2026-12-12T07:55:23.608+00:00",
+     "seq": 186,
+     "t": 1797082529.527,
+     "ts": "2026-12-12T13:35:29.527+00:00",
      "tool": "memory_get_all",
-     "ms": 538,
+     "ms": 478,
      "agent": "nevertwice:curator",
      "actor": "nevertwice:curator",
      "ticket": "curator:end of day 1",
      "args": {
-      "conversation_id": "1b3a16e385ee4df8bd4323384ed4fe95",
+      "conversation_id": "bc66343e70a94b1282e606f2474f828c",
       "agent_id": "nevertwice:curator",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
      "ids": {
       "id": [
-       "59a9e594-623c-48a0-9381-f735c1c0b107",
-       "48002d3a-29bf-4bad-9492-c51187bc54dd",
-       "95473c58-b566-4451-ac05-fe37391cce24",
-       "8648e5cc-b74b-4cd1-9ea8-726dec8463ae",
-       "b732c80f-da66-4d5a-bac1-d709ad1f7ff5"
+       "1f41ae23-9530-4b10-8b13-ac2d08fdebd6",
+       "7d3796b5-b582-4e8a-9354-49ade99d23e2",
+       "764b418a-77be-4ee5-b864-76c9703d444b",
+       "730d6e28-ed3e-4a98-8663-551b3baf8bd0",
+       "fd98503f-3f2d-40d7-b8d7-a4020d47ec0d"
       ],
       "conversation_id": [
-       "867169e6-546f-4c44-8f05-361cb3e95ac8",
-       "70d799ac-363f-4d4f-8a2f-f851754a0948",
-       "2304b9ab-31c2-445e-b853-e4faf2e1fb84",
-       "ccb2c7ca-e488-4010-8d9b-e3a0c5cddb62",
-       "091ec22a-60b8-4b79-821a-8ef1662c46fe"
+       "fe031fae-5e82-4e32-8bc7-462023e69135",
+       "b380b14b-7208-4321-92af-2a38ffc3cd97",
+       "29bb2c05-24b2-40a3-8a42-248cd7f2bc95",
+       "d95de209-13bc-4900-9ebd-2cc15005c882",
+       "8181f8ac-4a36-41b9-a845-36e4e2bfa81d"
       ]
      },
-     "result": "{\"criteria\": {\"datapack_id\": \"fc003314-d9fc-49c9-8515-0a1afdcf24b1\", \"page\": 1, \"page_size\": 20}, \"memories\": [{\"id\": \"59a9e594-623c-48a0-9381-f735c1c0b107\", \"data\": \"[fix:void-window] [source:kb] [ticket:T-116] [artifact:f8a869d896b838ca7fdcfe71e4e23d1b797f0de1b36b98eb0db88a5e10f63c15] RESOLVED - UPS/FedEx labels only voidable within 24 hours. Symptom: Cannot void a UPS label created on Monday, it was never used. The void endpoint returns an error. Why? Resolution: Unused labels can be voided with POST /v2/labels/{id}/void. USPS labels can be voided for 30 days; UPS and FedEx labels only within 24 hours of creation. A voided label is refunded to the account balance after the carrier confirms non-use (USPS: up to 15 days). (Source: Parcelly API - Rates and labels > Voiding labels)\", \"agent_id\": \"nevertwice:solver\", \"conversation_id\": \"867169e6-546f-4c44-8f05-361cb3e95ac8\", \"user_id\": \"<redacted>\", \"user_name\": \"<redacted>\", \"user_email\": \"<redacted>\", \"created_at\": \"2026-12-12T07:55:21.340562Z\", \"is_mine\": true}, {\"id\": \"48002d3a-29bf-4bad-9492-c51187bc54dd\", \"data\": \"[fix:tracking-csv-utc] [source:human] [ticket:T-114] [artifact:de3b121a976ae27084f2909707ccefcda089787c7ee1cff1faf847efa420749a] RESOLVED - Tracking CSV export shows UTC times. Symptom: The tracking CSV export shows every scan time shifted by one hour compared with the dashboard. Our ops team in Berlin is confused, did something change in exports? Resolution: Root cause: since the November 2026 reports release, ..."
+     "result": "{\"criteria\": {\"datapack_id\": \"fc003314-d9fc-49c9-8515-0a1afdcf24b1\", \"page\": 1, \"page_size\": 20}, \"memories\": [{\"id\": \"1f41ae23-9530-4b10-8b13-ac2d08fdebd6\", \"data\": \"[ns:run-20261212-133235] [fix:kb:parcelly-api-rates-and-labels-voiding-labels] [source:kb] [ticket:T-116] [artifact:0913dde0f17445e52090923741c5c6f3f80dbd3ce4024c04f43a51c636460d0c] RESOLVED - Parcelly API - Rates and labels > Voiding labels. Symptom: Cannot void a UPS label created on Monday, it was never used. The void endpoint returns an error. Why? Resolution: Unused labels can be voided with POST /v2/labels/{id}/void. USPS labels can be voided for 30 days; UPS and FedEx labels only within 24 hours of creation. A voided label is refunded to the account balance after the carrier confirms non-use (USPS: up to 15 days). (Source: Parcelly API - Rates and labels > Voiding labels)\", \"agent_id\": \"nevertwice:solver\", \"conversation_id\": \"fe031fae-5e82-4e32-8bc7-462023e69135\", \"user_id\": \"<redacted>\", \"user_name\": \"<redacted>\", \"user_email\": \"<redacted>\", \"created_at\": \"2026-12-12T13:35:23.180434Z\", \"is_mine\": true}, {\"id\": \"7d3796b5-b582-4e8a-9354-49ade99d23e2\", \"data\": \"[ns:run-20261212-133235] [fix:tracking-csv-utc] [source:human] [ticket:T-114] [artifact:b773f57018b071e34c198ab7bf48382d1a3d50f9ae75a1020cb5d5f35629a57a] RESOLVED - Tracking CSV export shows UTC times. Symptom: The tracking CSV export shows every scan time shifted by one hour compared with the dashboard. Our ops team in Berlin is confused, did someth..."
     },
     {
-     "seq": 168,
-     "t": 1797062124.134,
-     "ts": "2026-12-12T07:55:24.133+00:00",
+     "seq": 187,
+     "t": 1797082531.818,
+     "ts": "2026-12-12T13:35:31.818+00:00",
      "tool": "selflearning_status",
-     "ms": 524,
+     "ms": 2290,
      "agent": "nevertwice:curator",
      "actor": "nevertwice:curator",
      "ticket": "curator:end of day 1",
      "args": {
-      "conversation_id": "1b3a16e385ee4df8bd4323384ed4fe95",
+      "conversation_id": "bc66343e70a94b1282e606f2474f828c",
       "last": "7d",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
@@ -440,70 +450,99 @@
        "add_content",
        "first_searches",
        "add_context",
-       "save_test_prompts"
+       "rerun_test_prompts"
       ]
      },
-     "result": "{\"datapack_id\": \"fc003314-d9fc-49c9-8515-0a1afdcf24b1\", \"window\": {\"from\": \"2026-12-06T00:00:00Z\", \"to\": \"2026-12-13T00:00:00Z\"}, \"quality\": {\"pct\": 25, \"potential_pct\": 100, \"searches\": 16, \"high\": 4}, \"todos\": [{\"id\": \"add_content\", \"group\": \"setup\", \"state\": \"done\", \"title\": \"Add your first document or memory\", \"why\": \"Searches need something to find. Upload a document or add a memory so your agents have context to search.\", \"searches\": 0, \"points\": 0, \"shortfall\": [], \"examples\": []}, {\"id\": \"first_searches\", \"group\": \"setup\", \"state\": \"done\", \"title\": \"Run your first searches from an agent\", \"why\": \"The list can only tell you what to fix once agents have searched. Connect an agent and run a few searches.\", \"searches\": 0, \"points\": 0, \"shortfall\": [], \"examples\": []}, {\"id\": \"add_context\", \"group\": \"improve\", \"state\": \"todo\", \"title\": \"Add context for 12 searches that found little or nothing\", \"why\": \"These searches found little or nothing, usually because the datapack does not cover the topic yet. Add a memory or a document that answers them, then re-run them to check.\", \"searches\": 12, \"points\": 75, \"shortfall\": [{\"field\": \"category\", \"op\": \"eq\", \"value\": \"coverage\"}], \"examples\": [{\"log_id\": \"4a41d83e-44aa-4bf7-a8c7-a4d05a06bcbe\", \"label\": \"Cannot void a UPS label created on Monday, it was never used. The void endpoint \", \"detail\": \"partial match\", \"count\": 1}, {\"log_id\": \"d5802a27-32cd-4dfb-af8e-47619e151799\", \"label\": \"The tracking CSV export shows every scan time sh..."
+     "result": "{\"datapack_id\": \"fc003314-d9fc-49c9-8515-0a1afdcf24b1\", \"window\": {\"from\": \"2026-12-06T00:00:00Z\", \"to\": \"2026-12-13T00:00:00Z\"}, \"quality\": {\"pct\": 62, \"potential_pct\": 100, \"searches\": 53, \"high\": 33}, \"todos\": [{\"id\": \"add_content\", \"group\": \"setup\", \"state\": \"done\", \"title\": \"Add your first document or memory\", \"why\": \"Searches need something to find. Upload a document or add a memory so your agents have context to search.\", \"searches\": 0, \"points\": 0, \"shortfall\": [], \"examples\": []}, {\"id\": \"first_searches\", \"group\": \"setup\", \"state\": \"done\", \"title\": \"Run your first searches from an agent\", \"why\": \"The list can only tell you what to fix once agents have searched. Connect an agent and run a few searches.\", \"searches\": 0, \"points\": 0, \"shortfall\": [], \"examples\": []}, {\"id\": \"add_context\", \"group\": \"improve\", \"state\": \"todo\", \"title\": \"Add context for 20 searches that found little or nothing\", \"why\": \"These searches found little or nothing, usually because the datapack does not cover the topic yet. Add a memory or a document that answers them, then re-run them to check.\", \"searches\": 20, \"points\": 38, \"shortfall\": [{\"field\": \"category\", \"op\": \"eq\", \"value\": \"coverage\"}], \"examples\": [{\"log_id\": \"d1b33c9d-7b59-40f0-9cee-aaa49d0bf8ce\", \"label\": \"getting rate_limited 429 when we print 2000 labels at end of day, what's the lim\", \"detail\": \"partial match\", \"count\": 1}, {\"log_id\": \"5110a2b5-d014-49fa-8e77-a6da25eeb167\", \"label\": \"FedEx label to a P.O. box fails with po_box_not..."
     },
     {
-     "seq": 169,
-     "t": 1797062124.547,
-     "ts": "2026-12-12T07:55:24.546+00:00",
+     "seq": 188,
+     "t": 1797082532.309,
+     "ts": "2026-12-12T13:35:32.309+00:00",
      "tool": "memory_promote",
-     "ms": 412,
+     "ms": 490,
      "agent": "nevertwice:solver",
      "actor": "nevertwice:curator",
      "ticket": "curator:end of day 1",
      "args": {
-      "conversation_id": "1b3a16e385ee4df8bd4323384ed4fe95",
-      "memory_ids": "[\"acba2aab-203d-4e52-8ef6-29da293cf8d0\", \"255e1c4c-2643-49fc-a672-99078da9818a\", \"d29e588b-7873-4358-ba8d-61e459da897c\", \"4c74710d-bdb9-4832-b730-98c1a831b7d2\", \"44ea93b7-b8de-433f-94b8-52f50695d30e\",...",
+      "conversation_id": "bc66343e70a94b1282e606f2474f828c",
+      "memory_ids": "[\"17c3da93-94a3-4408-a6f3-d5dd44c04ebf\", \"82a1d2fa-01e4-43ec-8d96-2f8de83080f0\", \"d2c88be1-f2a9-494c-9df9-c34230f96494\", \"3ae2efa4-ebad-4203-9e24-ea03a5cd57f0\", \"82b51b26-938a-4543-81dd-f2e0fbe9c0ad\",...",
       "agent_id": "nevertwice:solver",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
      "ids": {
       "inserted_ids": [
-       "48002d3a-29bf-4bad-9492-c51187bc54dd",
-       "b732c80f-da66-4d5a-bac1-d709ad1f7ff5",
-       "44ea93b7-b8de-433f-94b8-52f50695d30e",
-       "4c74710d-bdb9-4832-b730-98c1a831b7d2",
-       "d29e588b-7873-4358-ba8d-61e459da897c"
+       "7d3796b5-b582-4e8a-9354-49ade99d23e2",
+       "764b418a-77be-4ee5-b864-76c9703d444b",
+       "82b51b26-938a-4543-81dd-f2e0fbe9c0ad",
+       "3ae2efa4-ebad-4203-9e24-ea03a5cd57f0",
+       "d2c88be1-f2a9-494c-9df9-c34230f96494"
       ]
      },
-     "result": "{\"inserted_ids\": [\"48002d3a-29bf-4bad-9492-c51187bc54dd\", \"b732c80f-da66-4d5a-bac1-d709ad1f7ff5\", \"44ea93b7-b8de-433f-94b8-52f50695d30e\", \"4c74710d-bdb9-4832-b730-98c1a831b7d2\", \"d29e588b-7873-4358-ba8d-61e459da897c\", \"255e1c4c-2643-49fc-a672-99078da9818a\", \"acba2aab-203d-4e52-8ef6-29da293cf8d0\"], \"updated_ids\": [], \"not_found_ids\": []}"
+     "result": "{\"inserted_ids\": [\"7d3796b5-b582-4e8a-9354-49ade99d23e2\", \"764b418a-77be-4ee5-b864-76c9703d444b\", \"82b51b26-938a-4543-81dd-f2e0fbe9c0ad\", \"3ae2efa4-ebad-4203-9e24-ea03a5cd57f0\", \"d2c88be1-f2a9-494c-9df9-c34230f96494\", \"82a1d2fa-01e4-43ec-8d96-2f8de83080f0\", \"17c3da93-94a3-4408-a6f3-d5dd44c04ebf\"], \"updated_ids\": [], \"not_found_ids\": []}"
     },
     {
-     "seq": 170,
-     "t": 1797062124.935,
-     "ts": "2026-12-12T07:55:24.934+00:00",
+     "seq": 189,
+     "t": 1797082532.898,
+     "ts": "2026-12-12T13:35:32.898+00:00",
      "tool": "selflearning_query_log",
-     "ms": 387,
+     "ms": 588,
      "agent": "nevertwice:curator",
      "actor": "nevertwice:curator",
      "ticket": "curator:end of day 1",
      "args": {
-      "conversation_id": "1b3a16e385ee4df8bd4323384ed4fe95",
+      "conversation_id": "bc66343e70a94b1282e606f2474f828c",
       "band": "low",
       "last": "7d",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
      "ids": {
       "id": [
+       "51852ccf-b683-44be-9395-694333ca92cf",
        "d5802a27-32cd-4dfb-af8e-47619e151799"
       ]
      },
-     "result": "{\"datapack_id\": \"fc003314-d9fc-49c9-8515-0a1afdcf24b1\", \"band\": \"low\", \"last\": \"7d\", \"page\": 1, \"page_size\": 10, \"total\": 1, \"has_more\": false, \"rows\": [{\"id\": \"d5802a27-32cd-4dfb-af8e-47619e151799\", \"searched_at\": \"2026-12-12T07:54:56.986189Z\", \"query\": \"The tracking CSV export shows every scan time shifted by one hour compared with the dashboard. Our ops team in Berlin is confused, did something change in exports?\", \"band\": \"low\", \"best_score\": 0.3344, \"best_source\": \"memory\", \"result_count\": 3, \"reason\": \"weak_match\", \"category\": \"coverage\", \"sub_type\": \"knowledge_base\", \"todos\": [\"add_context\"], \"agent_id\": \"nevertwice:triage-email\", \"note\": \"The closest match is weak.\"}]}"
+     "result": "{\"datapack_id\": \"fc003314-d9fc-49c9-8515-0a1afdcf24b1\", \"band\": \"low\", \"last\": \"7d\", \"page\": 1, \"page_size\": 10, \"total\": 2, \"has_more\": false, \"rows\": [{\"id\": \"51852ccf-b683-44be-9395-694333ca92cf\", \"searched_at\": \"2026-12-12T07:55:37.508585Z\", \"query\": \"Lots of our parcels to France and Italy are refused by customers who were asked to pay VAT at the door. Orders are under 150 EUR.\", \"band\": \"low\", \"best_score\": 0.3144, \"best_source\": \"memory\", \"result_count\": 3, \"reason\": \"weak_match\", \"category\": \"coverage\", \"sub_type\": \"knowledge_base\", \"todos\": [\"add_context\"], \"agent_id\": \"nevertwice:triage-chat\", \"note\": \"The closest match is weak.\"}, {\"id\": \"d5802a27-32cd-4dfb-af8e-47619e151799\", \"searched_at\": \"2026-12-12T07:54:56.986189Z\", \"query\": \"The tracking CSV export shows every scan time shifted by one hour compared with the dashboard. Our ops team in Berlin is confused, did something change in exports?\", \"band\": \"low\", \"best_score\": 0.3344, \"best_source\": \"memory\", \"result_count\": 3, \"reason\": \"weak_match\", \"category\": \"coverage\", \"sub_type\": \"knowledge_base\", \"todos\": [\"add_context\"], \"agent_id\": \"nevertwice:triage-email\", \"note\": \"The closest match is weak.\"}]}"
     },
     {
-     "seq": 171,
-     "t": 1797062126.476,
-     "ts": "2026-12-12T07:55:26.475+00:00",
+     "seq": 190,
+     "t": 1797082535.759,
+     "ts": "2026-12-12T13:35:35.758+00:00",
      "tool": "selflearning_verify",
-     "ms": 1540,
+     "ms": 2859,
      "agent": "nevertwice:curator",
      "actor": "nevertwice:curator",
      "ticket": "curator:end of day 1",
      "args": {
-      "conversation_id": "1b3a16e385ee4df8bd4323384ed4fe95",
+      "conversation_id": "bc66343e70a94b1282e606f2474f828c",
+      "log_id": "51852ccf-b683-44be-9395-694333ca92cf",
+      "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
+     },
+     "ids": {
+      "test_prompt_id": [
+       "ab6ef820-9e10-45bd-82da-fa364131362d"
+      ],
+      "id": [
+       "8a156944-2573-6429-d90b-21a6eaf8ee8f",
+       "326c20e8-4378-f630-902f-edcb549e9f90",
+       "655f0bca-0825-a229-f66f-5ef3d964cfa1",
+       "b4f99548-c6a2-402d-aa4f-82d7592e7c6e",
+       "56068747-d100-4d23-b12e-1a245e078eff"
+      ]
+     },
+     "result": "{\"datapack_id\": \"fc003314-d9fc-49c9-8515-0a1afdcf24b1\", \"test_prompt_id\": \"ab6ef820-9e10-45bd-82da-fa364131362d\", \"query\": \"Lots of our parcels to France and Italy are refused by customers who were asked to pay VAT at the door. Orders are under 150 EUR.\", \"before\": {\"run_no\": 1, \"band\": \"high\", \"best_score\": 0.8129, \"source\": \"latest_run\"}, \"after\": {\"run_no\": 2, \"band\": \"high\", \"best_score\": 0.8129}, \"outcome\": \"no_change\", \"change\": 0, \"nothing_added_since_last_run\": false, \"indexing\": false, \"added_since_last_run\": [{\"kind\": \"memory\", \"label\": \"[ns:run-20261212-133235] [fix:kb:parcelly-api-rates-and-labels-voiding-labels] [\"}, {\"kind\": \"memory\", \"label\": \"[ns:run-20261212-133235] [fix:kb:parcelly-api-authentication-and-api-keys-key-ro\"}, {\"kind\": \"memory\", \"label\": \"[ns:run-20261212-133235] [fix:kb:parcelly-api-webhooks-verifying-signatures] [so\"}, {\"kind\": \"memory\", \"label\": \"[ns:run-20261212-133235] [fix:kb:parcelly-api-addresses-and-international-shippi\"}, {\"kind\": \"memory\", \"label\": \"[ns:run-20261212-133235] [fix:kb:parcelly-api-rate-limits-and-error-handling-lim\"}, {\"kind\": \"memory\", \"label\": \"[ns:run-20261212-133235] [fix:kb:parcelly-api-rates-and-labels-rate-quotes] [sou\"}], \"hits_above_mid\": 3, \"top_results\": [{\"score\": 0.8128924936614023, \"ts\": null, \"s\": \"conversation\", \"id\": \"8a156944-2573-6429-d90b-21a6eaf8ee8f\", \"title\": \"Lots of our parcels to France and Italy are refused by customers who were asked to pay VAT at the door. Orders are under 150 EUR. Hi Velvet ..."
+    },
+    {
+     "seq": 191,
+     "t": 1797082537.613,
+     "ts": "2026-12-12T13:35:37.613+00:00",
+     "tool": "selflearning_verify",
+     "ms": 1854,
+     "agent": "nevertwice:curator",
+     "actor": "nevertwice:curator",
+     "ticket": "curator:end of day 1",
+     "args": {
+      "conversation_id": "bc66343e70a94b1282e606f2474f828c",
       "log_id": "d5802a27-32cd-4dfb-af8e-47619e151799",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
@@ -512,54 +551,54 @@
        "283a5bbd-00d5-4bab-83d0-40a630c54e5a"
       ],
       "id": [
+       "b9827a47-5154-8566-843e-93e87c938fd8",
        "a5139f52-7500-026c-93c2-d041d9944bcb",
-       "95473c58-b566-4451-ac05-fe37391cce24",
-       "16299144-d6dc-4aa6-a9d0-2c495a9d91bf",
-       "59a9e594-623c-48a0-9381-f735c1c0b107",
-       "8648e5cc-b74b-4cd1-9ea8-726dec8463ae"
+       "38a1294b-a148-293e-d780-d47ebf1be359",
+       "b6ea08bb-02e1-b2b0-2da1-07130331ce03",
+       "a4926b6d-73af-4ed1-a247-d2a8dfe7909e"
       ]
      },
-     "result": "{\"datapack_id\": \"fc003314-d9fc-49c9-8515-0a1afdcf24b1\", \"test_prompt_id\": \"283a5bbd-00d5-4bab-83d0-40a630c54e5a\", \"query\": \"The tracking CSV export shows every scan time shifted by one hour compared with the dashboard. Our ops team in Berlin is confused, did something change in exports?\", \"before\": {\"run_no\": null, \"band\": \"low\", \"best_score\": 0.3344, \"source\": \"baseline\"}, \"after\": {\"run_no\": 1, \"band\": \"high\", \"best_score\": 0.8705}, \"outcome\": \"improved\", \"change\": null, \"nothing_added_since_last_run\": false, \"indexing\": false, \"added_since_last_run\": [], \"hits_above_mid\": 1, \"top_results\": [{\"score\": 0.8704893811285723, \"ts\": null, \"s\": \"conversation\", \"id\": \"a5139f52-7500-026c-93c2-d041d9944bcb\", \"title\": \"The tracking CSV export shows every scan time shifted by one hour compared with the dashboard. Our ops team in Berlin is confused, did something change in exports? Hi Linden Bakery, Root cause: since \", \"kind\": \"message\"}, {\"score\": 0.33444263585987266, \"ts\": \"2026-12-12T07:54:48.538259+00:00\", \"s\": \"memory\", \"id\": \"95473c58-b566-4451-ac05-fe37391cce24\", \"title\": \"[fix:auth-key-rotated] [source:kb] [ticket:T-111] [artifact:e3fec6ec6f715eead652bf4877be36f41fec2004402cdda32f7f5ef383ba3c1e] RESOLVED - API key rotated, 24h grace period expired. Symptom: All API cal\", \"kind\": \"memory\"}, {\"score\": 0.29553141709918396, \"ts\": \"2026-12-12T07:53:22.361538+00:00\", \"s\": \"memory\", \"id\": \"16299144-d6dc-4aa6-a9d0-2c495a9d91bf\", \"title\": \"[fix:rates-dim-weight] [source:kb] [ticket:T-10..."
+     "result": "{\"datapack_id\": \"fc003314-d9fc-49c9-8515-0a1afdcf24b1\", \"test_prompt_id\": \"283a5bbd-00d5-4bab-83d0-40a630c54e5a\", \"query\": \"The tracking CSV export shows every scan time shifted by one hour compared with the dashboard. Our ops team in Berlin is confused, did something change in exports?\", \"before\": {\"run_no\": 2, \"band\": \"high\", \"best_score\": 0.8705, \"source\": \"latest_run\"}, \"after\": {\"run_no\": 3, \"band\": \"high\", \"best_score\": 0.9385}, \"outcome\": \"improved\", \"change\": 0.068, \"nothing_added_since_last_run\": false, \"indexing\": false, \"added_since_last_run\": [{\"kind\": \"memory\", \"label\": \"[ns:run-20261212-133235] [fix:kb:parcelly-api-rates-and-labels-voiding-labels] [\"}, {\"kind\": \"memory\", \"label\": \"[ns:run-20261212-133235] [fix:kb:parcelly-api-authentication-and-api-keys-key-ro\"}, {\"kind\": \"memory\", \"label\": \"[ns:run-20261212-133235] [fix:kb:parcelly-api-webhooks-verifying-signatures] [so\"}, {\"kind\": \"memory\", \"label\": \"[ns:run-20261212-133235] [fix:kb:parcelly-api-addresses-and-international-shippi\"}, {\"kind\": \"memory\", \"label\": \"[ns:run-20261212-133235] [fix:kb:parcelly-api-rate-limits-and-error-handling-lim\"}, {\"kind\": \"memory\", \"label\": \"[ns:run-20261212-133235] [fix:kb:parcelly-api-rates-and-labels-rate-quotes] [sou\"}], \"hits_above_mid\": 4, \"top_results\": [{\"score\": 0.9385089268460431, \"ts\": null, \"s\": \"conversation\", \"id\": \"b9827a47-5154-8566-843e-93e87c938fd8\", \"title\": \"The tracking CSV export shows every scan time shifted by one hour compared with the dashboard. Our ops ..."
     },
     {
-     "seq": 172,
-     "t": 1797062127.82,
-     "ts": "2026-12-12T07:55:27.820+00:00",
+     "seq": 192,
+     "t": 1797082538.466,
+     "ts": "2026-12-12T13:35:38.466+00:00",
      "tool": "conversation_add_message",
-     "ms": 1343,
+     "ms": 852,
      "agent": "nevertwice:curator",
      "actor": "nevertwice:curator",
      "ticket": "curator:end of day 1",
      "args": {
-      "conversation_id": "1b3a16e385ee4df8bd4323384ed4fe95",
+      "conversation_id": "bc66343e70a94b1282e606f2474f828c",
       "agent_id": "nevertwice:curator",
       "input": "Curation pass end of day 1",
-      "output": "Promoted 7 learnings to shared knowledge; replayed 1 weak searches.",
+      "output": "Promoted 7 learnings to shared knowledge; replayed 2 weak searches.",
       "reasoning": "Human-verified or already-reused resolutions are safe to share with every agent and teammate on the datapack.",
       "plan": "[\"List learnings with authors\", \"Read self-learning quality\", \"Promote verified learnings\", \"Replay weak searches\"]",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
      "ids": {
       "message_id": [
-       "68fe7ed736f943d353f1829ded31a212"
+       "5462ac6c92ee0b65a8585c4d51409c01"
       ],
       "conversation_id": [
-       "1b3a16e385ee4df8bd4323384ed4fe95"
+       "bc66343e70a94b1282e606f2474f828c"
       ]
      },
-     "result": "{\"status\": \"accepted\", \"message_id\": \"68fe7ed736f943d353f1829ded31a212\", \"conversation_id\": \"1b3a16e385ee4df8bd4323384ed4fe95\"}"
+     "result": "{\"status\": \"accepted\", \"message_id\": \"5462ac6c92ee0b65a8585c4d51409c01\", \"conversation_id\": \"bc66343e70a94b1282e606f2474f828c\"}"
     },
     {
-     "seq": 173,
-     "t": 1797062128.357,
-     "ts": "2026-12-12T07:55:28.356+00:00",
+     "seq": 193,
+     "t": 1797082539.135,
+     "ts": "2026-12-12T13:35:39.135+00:00",
      "tool": "selflearning_status",
-     "ms": 536,
+     "ms": 668,
      "agent": "nevertwice:curator",
      "actor": "nevertwice:curator",
      "ticket": "curator:end of day 1",
      "args": {
-      "conversation_id": "1b3a16e385ee4df8bd4323384ed4fe95",
+      "conversation_id": "bc66343e70a94b1282e606f2474f828c",
       "last": "7d",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
@@ -570,7 +609,7 @@
        "add_context"
       ]
      },
-     "result": "{\"datapack_id\": \"fc003314-d9fc-49c9-8515-0a1afdcf24b1\", \"window\": {\"from\": \"2026-12-06T00:00:00Z\", \"to\": \"2026-12-13T00:00:00Z\"}, \"quality\": {\"pct\": 25, \"potential_pct\": 100, \"searches\": 16, \"high\": 4}, \"todos\": [{\"id\": \"add_content\", \"group\": \"setup\", \"state\": \"done\", \"title\": \"Add your first document or memory\", \"why\": \"Searches need something to find. Upload a document or add a memory so your agents have context to search.\", \"searches\": 0, \"points\": 0, \"shortfall\": [], \"examples\": []}, {\"id\": \"first_searches\", \"group\": \"setup\", \"state\": \"done\", \"title\": \"Run your first searches from an agent\", \"why\": \"The list can only tell you what to fix once agents have searched. Connect an agent and run a few searches.\", \"searches\": 0, \"points\": 0, \"shortfall\": [], \"examples\": []}, {\"id\": \"add_context\", \"group\": \"improve\", \"state\": \"todo\", \"title\": \"Add context for 12 searches that found little or nothing\", \"why\": \"These searches found little or nothing, usually because the datapack does not cover the topic yet. Add a memory or a document that answers them, then re-run them to check.\", \"searches\": 12, \"points\": 75, \"shortfall\": [{\"field\": \"category\", \"op\": \"eq\", \"value\": \"coverage\"}], \"examples\": [{\"log_id\": \"4a41d83e-44aa-4bf7-a8c7-a4d05a06bcbe\", \"label\": \"Cannot void a UPS label created on Monday, it was never used. The void endpoint \", \"detail\": \"partial match\", \"count\": 1}, {\"log_id\": \"d5802a27-32cd-4dfb-af8e-47619e151799\", \"label\": \"The tracking CSV export shows every scan time sh..."
+     "result": "{\"datapack_id\": \"fc003314-d9fc-49c9-8515-0a1afdcf24b1\", \"window\": {\"from\": \"2026-12-06T00:00:00Z\", \"to\": \"2026-12-13T00:00:00Z\"}, \"quality\": {\"pct\": 62, \"potential_pct\": 100, \"searches\": 53, \"high\": 33}, \"todos\": [{\"id\": \"add_content\", \"group\": \"setup\", \"state\": \"done\", \"title\": \"Add your first document or memory\", \"why\": \"Searches need something to find. Upload a document or add a memory so your agents have context to search.\", \"searches\": 0, \"points\": 0, \"shortfall\": [], \"examples\": []}, {\"id\": \"first_searches\", \"group\": \"setup\", \"state\": \"done\", \"title\": \"Run your first searches from an agent\", \"why\": \"The list can only tell you what to fix once agents have searched. Connect an agent and run a few searches.\", \"searches\": 0, \"points\": 0, \"shortfall\": [], \"examples\": []}, {\"id\": \"add_context\", \"group\": \"improve\", \"state\": \"todo\", \"title\": \"Add context for 20 searches that found little or nothing\", \"why\": \"These searches found little or nothing, usually because the datapack does not cover the topic yet. Add a memory or a document that answers them, then re-run them to check.\", \"searches\": 20, \"points\": 38, \"shortfall\": [{\"field\": \"category\", \"op\": \"eq\", \"value\": \"coverage\"}], \"examples\": [{\"log_id\": \"d1b33c9d-7b59-40f0-9cee-aaa49d0bf8ce\", \"label\": \"getting rate_limited 429 when we print 2000 labels at end of day, what's the lim\", \"detail\": \"partial match\", \"count\": 1}, {\"log_id\": \"5110a2b5-d014-49fa-8e77-a6da25eeb167\", \"label\": \"FedEx label to a P.O. box fails with po_box_not..."
     }
    ]
   },
@@ -580,39 +619,39 @@
    "agent": "nevertwice:triage-chat",
    "events": [
     {
-     "seq": 174,
-     "t": 1797062128.743,
-     "ts": "2026-12-12T07:55:28.742+00:00",
+     "seq": 194,
+     "t": 1797082539.568,
+     "ts": "2026-12-12T13:35:39.568+00:00",
      "tool": "conversation_create",
-     "ms": 377,
+     "ms": 424,
      "agent": "nevertwice:triage-chat",
      "actor": "nevertwice:triage-chat",
      "ticket": "T-201",
      "args": {
       "agent_id": "nevertwice:triage-chat",
       "title": "T-201 Quill Paper",
-      "metadata": "{\"ticket\": \"T-201\", \"channel\": \"chat\"}",
+      "metadata": "{\"ticket\": \"T-201\", \"channel\": \"chat\", \"ns\": \"run-20261212-133235\"}",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
      "ids": {
       "id": [
-       "351e39947aa647ec8c3e4ec14f2ff2c6"
+       "4bf6bf3dcd7041cdbdc57d4e4f7378d4"
       ]
      },
-     "result": "{\"id\": \"351e39947aa647ec8c3e4ec14f2ff2c6\", \"agent_id\": \"nevertwice:triage-chat\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"T-201 Quill Paper\", \"metadata\": {\"ticket\": \"T-201\", \"channel\": \"chat\"}, \"created_at\": \"2026-12-12T07:55:28.767635+00:00\", \"updated_at\": \"2026-12-12T07:55:28.767635+00:00\"}"
+     "result": "{\"id\": \"4bf6bf3dcd7041cdbdc57d4e4f7378d4\", \"agent_id\": \"nevertwice:triage-chat\", \"user_id\": \"<redacted>\", \"app_id\": null, \"run_id\": null, \"title\": \"T-201 Quill Paper\", \"metadata\": {\"ticket\": \"T-201\", \"channel\": \"chat\", \"ns\": \"run-20261212-133235\"}, \"created_at\": \"2026-12-12T13:35:40.265740+00:00\", \"updated_at\": \"2026-12-12T13:35:40.265740+00:00\"}"
     },
     {
-     "seq": 175,
-     "t": 1797062130.122,
-     "ts": "2026-12-12T07:55:30.121+00:00",
+     "seq": 195,
+     "t": 1797082540.993,
+     "ts": "2026-12-12T13:35:40.992+00:00",
      "tool": "context_search",
-     "ms": 1378,
+     "ms": 1423,
      "agent": "nevertwice:triage-chat",
      "actor": "nevertwice:triage-chat",
      "ticket": "T-201",
      "args": {
       "query": "hi, new zebra 300 dpi printer = blank labels?? pdf works but zpl is empty",
-      "conversation_id": "351e39947aa647ec8c3e4ec14f2ff2c6",
+      "conversation_id": "4bf6bf3dcd7041cdbdc57d4e4f7378d4",
       "agent_id": "nevertwice:triage-chat",
       "limit": "3",
       "prompt": "hi, new zebra 300 dpi printer = blank labels?? pdf works but zpl is empty",
@@ -621,77 +660,79 @@
      "ids": {
       "id": [
        "e23fd09d-4e81-5634-8631-5b0d9ef5c51b",
-       "59a9e594-623c-48a0-9381-f735c1c0b107",
-       "16299144-d6dc-4aa6-a9d0-2c495a9d91bf",
-       "8648e5cc-b74b-4cd1-9ea8-726dec8463ae"
+       "1f41ae23-9530-4b10-8b13-ac2d08fdebd6",
+       "a4926b6d-73af-4ed1-a247-d2a8dfe7909e",
+       "b4f99548-c6a2-402d-aa4f-82d7592e7c6e"
       ],
       "document_id": [
        "3680bab9-9e19-489a-a778-e882fe18bb69"
       ]
      },
-     "result": "{\"results\": {\"knowledge_base\": [{\"id\": \"e23fd09d-4e81-5634-8631-5b0d9ef5c51b\", \"chunk_text\": \"Section: Parcelly API - Rates and labels > Label formats\\n\\nlabel_format can be PDF (default, 4x6 in), PNG, or ZPL (for Zebra thermal printers). PDF labels printed on A4/Letter paper are scaled; use \\\"actual size\\\" in the print dialog.\", \"document_id\": \"3680bab9-9e19-489a-a778-e882fe18bb69\", \"metadata_filters\": {}, \"distance\": 0.4636397116781854, \"match_type\": \"hybrid\", \"rank\": 0.04735358, \"rerank_score\": 0.45487453838923986}], \"memory\": [{\"id\": \"59a9e594-623c-48a0-9381-f735c1c0b107\", \"memory\": \"[fix:void-window] [source:kb] [ticket:T-116] [artifact:f8a869d896b838ca7fdcfe71e4e23d1b797f0de1b36b98eb0db88a5e10f63c15] RESOLVED - UPS/FedEx labels only voidable within 24 hours. Symptom: Cannot void a UPS label created on Monday, it was never used. The void endpoint returns an error. Why? Resolution: Unused labels can be voided with POST /v2/labels/{id}/void. USPS labels can be voided for 30 days; UPS and FedEx labels only within 24 hours of creation. A voided label is refunded to the account balance after the carrier confirms non-use (USPS: up to 15 days). (Source: Parcelly API - Rates and labels > Voiding labels)\", \"hash\": \"dc9a147b37290931149133deb529d3fe\", \"metadata\": {\"kind\": \"resolution\", \"fix_id\": \"void-window\", \"source\": \"kb\", \"ticket\": \"T-116\", \"artifact_hash\": \"f8a869d896b838ca7fdcfe71e4e23d1b797f0de1b36b98eb0db88a5e10f63c15\", \"meko_datapack_id\": \"fc003314-d9fc-49c9-8515-0a1afdcf2..."
+     "result": "{\"results\": {\"knowledge_base\": [{\"id\": \"e23fd09d-4e81-5634-8631-5b0d9ef5c51b\", \"chunk_text\": \"Section: Parcelly API - Rates and labels > Label formats\\n\\nlabel_format can be PDF (default, 4x6 in), PNG, or ZPL (for Zebra thermal printers). PDF labels printed on A4/Letter paper are scaled; use \\\"actual size\\\" in the print dialog.\", \"document_id\": \"3680bab9-9e19-489a-a778-e882fe18bb69\", \"metadata_filters\": {}, \"distance\": 0.4636397116781854, \"match_type\": \"hybrid\", \"rank\": 0.04735358, \"rerank_score\": 0.45487453838923986}], \"memory\": [{\"id\": \"1f41ae23-9530-4b10-8b13-ac2d08fdebd6\", \"memory\": \"[ns:run-20261212-133235] [fix:kb:parcelly-api-rates-and-labels-voiding-labels] [source:kb] [ticket:T-116] [artifact:0913dde0f17445e52090923741c5c6f3f80dbd3ce4024c04f43a51c636460d0c] RESOLVED - Parcelly API - Rates and labels > Voiding labels. Symptom: Cannot void a UPS label created on Monday, it was never used. The void endpoint returns an error. Why? Resolution: Unused labels can be voided with POST /v2/labels/{id}/void. USPS labels can be voided for 30 days; UPS and FedEx labels only within 24 hours of creation. A voided label is refunded to the account balance after the carrier confirms non-use (USPS: up to 15 days). (Source: Parcelly API - Rates and labels > Voiding labels)\", \"hash\": \"33360ca9d1c61bb34bcf9c49eccfa843\", \"metadata\": {\"ns\": \"run-20261212-133235\", \"kind\": \"resolution\", \"fix_id\": \"kb:parcelly-api-rates-and-labels-voiding-labels\", \"source\": \"kb\", \"ticket\": \"T-116\", \"artifact_h..."
     },
     {
-     "seq": 176,
-     "t": 1797062130.992,
-     "ts": "2026-12-12T07:55:30.992+00:00",
+     "seq": 196,
+     "t": 1797082541.93,
+     "ts": "2026-12-12T13:35:41.930+00:00",
      "tool": "knowledgebase_search",
-     "ms": 870,
+     "ms": 937,
      "agent": "nevertwice:triage-chat",
      "actor": "nevertwice:triage-chat",
      "ticket": "T-201",
      "args": {
       "query": "hi, new zebra 300 dpi printer = blank labels?? pdf works but zpl is empty",
-      "conversation_id": "351e39947aa647ec8c3e4ec14f2ff2c6",
+      "conversation_id": "4bf6bf3dcd7041cdbdc57d4e4f7378d4",
       "agent_id": "nevertwice:triage-chat",
-      "limit": "3",
+      "limit": "8",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
      "ids": {
       "id": [
        "4f84fed5-743e-49d9-a8ed-14f2a8b5bb53",
+       "06322470-f46e-437c-b70c-b5955b86cdb4",
        "e23fd09d-4e81-5634-8631-5b0d9ef5c51b"
       ],
       "document_id": [
        "c19c511b-3f46-4136-ba2c-8b9e82d5c15c",
+       "ad6aa940-2f2c-4064-9099-cc2a0a23d242",
        "3680bab9-9e19-489a-a778-e882fe18bb69"
       ]
      },
-     "result": "{\"results\": [{\"id\": \"4f84fed5-743e-49d9-a8ed-14f2a8b5bb53\", \"chunk_text\": \"[fix:zebra-dpi] [source:human] [ticket:T-102] [artifact:6e421a608cfe0a7ade9458f118d305d5dc290c1938fe4b5403b6024147a669d3] RESOLVED - Blank labels on 300 dpi Zebra printers. Symptom: Since we replaced our printers with new Zebra ZD620 (300dpi) the shipping labels come out completely blank. Old printers were fine. Same ZPL code. Resolution: Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD420/ZD620 units set to 300 dpi print a blank or tiny label. Fix: pass label_dpi=300 when creating ZPL labels (supported since API 2026-09), or switch the printer back to 203 dpi in the driver. PDF labels are not affected.\", \"document_id\": \"c19c511b-3f46-4136-ba2c-8b9e82d5c15c\", \"metadata_filters\": {\"source\": \"memory\", \"agent_id\": \"nevertwice:solver\", \"memory_id\": \"255e1c4c-2643-49fc-a672-99078da9818a\"}, \"rank\": 0.06877589, \"distance\": 1.0009259508687256, \"match_type\": \"keyword\", \"rerank_score\": 0.9970048994532994}, {\"id\": \"e23fd09d-4e81-5634-8631-5b0d9ef5c51b\", \"chunk_text\": \"Section: Parcelly API - Rates and labels > Label formats\\n\\nlabel_format can be PDF (default, 4x6 in), PNG, or ZPL (for Zebra thermal printers). PDF labels printed on A4/Letter paper are scaled; use \\\"actual size\\\" in the print dialog.\", \"document_id\": \"3680bab9-9e19-489a-a778-e882fe18bb69\", \"metadata_filters\": {}, \"distance\": 0.4636397116781854, \"match_type\": \"hybrid\", \"rank\": 0.04735358, \"rerank_score\": 0.45487453838923986}], \"c..."
+     "result": "{\"results\": [{\"id\": \"4f84fed5-743e-49d9-a8ed-14f2a8b5bb53\", \"chunk_text\": \"[fix:zebra-dpi] [source:human] [ticket:T-102] [artifact:6e421a608cfe0a7ade9458f118d305d5dc290c1938fe4b5403b6024147a669d3] RESOLVED - Blank labels on 300 dpi Zebra printers. Symptom: Since we replaced our printers with new Zebra ZD620 (300dpi) the shipping labels come out completely blank. Old printers were fine. Same ZPL code. Resolution: Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD420/ZD620 units set to 300 dpi print a blank or tiny label. Fix: pass label_dpi=300 when creating ZPL labels (supported since API 2026-09), or switch the printer back to 203 dpi in the driver. PDF labels are not affected.\", \"document_id\": \"c19c511b-3f46-4136-ba2c-8b9e82d5c15c\", \"metadata_filters\": {\"source\": \"memory\", \"agent_id\": \"nevertwice:solver\", \"memory_id\": \"255e1c4c-2643-49fc-a672-99078da9818a\"}, \"rank\": 0.06877589, \"distance\": 1.0009259508687256, \"match_type\": \"keyword\", \"rerank_score\": 0.9970048994532994}, {\"id\": \"06322470-f46e-437c-b70c-b5955b86cdb4\", \"chunk_text\": \"[ns:run-20261212-133235] [fix:zebra-dpi] [source:human] [ticket:T-102] [artifact:64742157ee8bfe666b2e38a1321d69487e16d8dfe2d31b518e2db4fc739dc143] RESOLVED - Blank labels on 300 dpi Zebra printers. Symptom: Since we replaced our printers with new Zebra ZD620 (300dpi) the shipping labels come out completely blank. Old printers were fine. Same ZPL code. Resolution: Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD4..."
     },
     {
-     "seq": 177,
-     "t": 1797062131.354,
-     "ts": "2026-12-12T07:55:31.353+00:00",
+     "seq": 197,
+     "t": 1797082542.291,
+     "ts": "2026-12-12T13:35:42.290+00:00",
      "tool": "artifact_get",
-     "ms": 359,
+     "ms": 358,
      "agent": "nevertwice:triage-chat",
      "actor": "nevertwice:triage-chat",
      "ticket": "T-201",
      "args": {
-      "content_hash": "6e421a608cfe0a7ade9458f118d305d5dc290c1938fe4b5403b6024147a669d3",
-      "conversation_id": "351e39947aa647ec8c3e4ec14f2ff2c6",
+      "content_hash": "64742157ee8bfe666b2e38a1321d69487e16d8dfe2d31b518e2db4fc739dc143",
+      "conversation_id": "4bf6bf3dcd7041cdbdc57d4e4f7378d4",
       "agent_id": "nevertwice:triage-chat",
       "datapack_id": "fc003314-d9fc-49c9-8515-0a1afdcf24b1"
      },
      "ids": {
       "content_hash": [
-       "6e421a608cfe0a7ade9458f118d305d5dc290c1938fe4b5403b6024147a669d3"
+       "64742157ee8bfe666b2e38a1321d69487e16d8dfe2d31b518e2db4fc739dc143"
       ]
      },
-     "result": "{\"artifact_id\": \"e0bd9aac-2235-4964-b2fe-6aebb4012839\", \"content_hash\": \"6e421a608cfe0a7ade9458f118d305d5dc290c1938fe4b5403b6024147a669d3\", \"filename\": \"resolution-T-102.md\", \"content_type\": \"text/markdown\", \"size_bytes\": 747, \"stored_in\": \"db\", \"content_base64\": \"IyBSZXNvbHV0aW9uIHJlcG9ydCBULTEwMgoKQ3VzdG9tZXI6IEJsdWViaXJkIEJvb2tzClRpY2tldDogU2luY2Ugd2UgcmVwbGFjZWQgb3VyIHByaW50ZXJzIHdpdGggbmV3IFplYnJhIFpENjIwICgzMDBkcGkpIHRoZSBzaGlwcGluZyBsYWJlbHMgY29tZSBvdXQgY29tcGxldGVseSBibGFuay4gT2xkIHByaW50ZXJzIHdlcmUgZmluZS4gU2FtZSBaUEwgY29kZS4KClNvdXJjZTogaHVtYW4KRml4IGlkOiB6ZWJyYS1kcGkKCiMjIFJlc29sdXRpb24KSGkgQmx1ZWJpcmQgQm9va3MsIFJvb3QgY2F1c2U6IG91ciBaUEwgbGFiZWxzIGFyZSByZW5kZXJlZCBhdCAyMDMgZHBpLiBaZWJyYSBHSzQyMGQvWkQ0MjAvWkQ2MjAgdW5pdHMgc2V0IHRvIDMwMCBkcGkgcHJpbnQgYSBibGFuayBvciB0aW55IGxhYmVsLiBGaXg6IHBhc3MgbGFiZWxfZHBpPTMwMCB3aGVuIGNyZWF0aW5nIFpQTCBsYWJlbHMgKHN1cHBvcnRlZCBzaW5jZSBBUEkgMjAyNi0wOSksIG9yIHN3aXRjaCB0aGUgcHJpbnRlciBiYWNrIHRvIDIwMyBkcGkgaW4gdGhlIGRyaXZlci4gUERGIGxhYmVscyBhcmUgbm90IGFmZmVjdGVkLgoKIyMgUmVhc29uaW5nCkJlc3QgS0IgcGFzc2FnZSB3YXMgdG9vIHdlYWsgKDAuMTUgPCAwLjUpOyB0aGUgS0IgZG9lcyBub3QgY292ZXIgdGhpcy4gRXNjYWxhdGVkIHRvIGEgaHVtYW4gZW5naW5lZXIgb25jZSwgYW5kIHRoZSB2ZXJpZmllZCBmaXggaXMgc2F2ZWQgc28gbm8gb25lIGhhcyB0byBzb2x2ZSBpdCBhZ2Fpbi4K\"}"
+     "result": "{\"artifact_id\": \"49518436-4a7e-41b9-9a74-006cf138df28\", \"content_hash\": \"64742157ee8bfe666b2e38a1321d69487e16d8dfe2d31b518e2db4fc739dc143\", \"filename\": \"resolution-T-102.md\", \"content_type\": \"text/markdown\", \"size_bytes\": 722, \"stored_in\": \"db\", \"content_base64\": \"IyBSZXNvbHV0aW9uIHJlcG9ydCBULTEwMgoKVGlja2V0OiBTaW5jZSB3ZSByZXBsYWNlZCBvdXIgcHJpbnRlcnMgd2l0aCBuZXcgWmVicmEgWkQ2MjAgKDMwMGRwaSkgdGhlIHNoaXBwaW5nIGxhYmVscyBjb21lIG91dCBjb21wbGV0ZWx5IGJsYW5rLiBPbGQgcHJpbnRlcnMgd2VyZSBmaW5lLiBTYW1lIFpQTCBjb2RlLgoKU291cmNlOiBodW1hbgpGaXggaWQ6IHplYnJhLWRwaQoKIyMgUmVzb2x1dGlvbgpIaSBCbHVlYmlyZCBCb29rcywgUm9vdCBjYXVzZTogb3VyIFpQTCBsYWJlbHMgYXJlIHJlbmRlcmVkIGF0IDIwMyBkcGkuIFplYnJhIEdLNDIwZC9aRDQyMC9aRDYyMCB1bml0cyBzZXQgdG8gMzAwIGRwaSBwcmludCBhIGJsYW5rIG9yIHRpbnkgbGFiZWwuIEZpeDogcGFzcyBsYWJlbF9kcGk9MzAwIHdoZW4gY3JlYXRpbmcgWlBMIGxhYmVscyAoc3VwcG9ydGVkIHNpbmNlIEFQSSAyMDI2LTA5KSwgb3Igc3dpdGNoIHRoZSBwcmludGVyIGJhY2sgdG8gMjAzIGRwaSBpbiB0aGUgZHJpdmVyLiBQREYgbGFiZWxzIGFyZSBub3QgYWZmZWN0ZWQuCgojIyBSZWFzb25pbmcKQmVzdCBLQiBwYXNzYWdlIHdhcyB0b28gd2VhayAoMC4wMCA8IDAuNSk7IHRoZSBLQiBkb2VzIG5vdCBjb3ZlciB0aGlzLiBFc2NhbGF0ZWQgdG8gYSBodW1hbiBlbmdpbmVlciBvbmNlLCBhbmQgdGhlIHZlcmlmaWVkIGZpeCBpcyBzYXZlZCBzbyBubyBvbmUgaGFzIHRvIHNvbHZlIGl0IGFnYWluLgo=\"}"
     },
     {
-     "seq": 178,
-     "t": 1797062132.18,
-     "ts": "2026-12-12T07:55:32.179+00:00",
+     "seq": 198,
+     "t": 1797082542.799,
+     "ts": "2026-12-12T13:35:42.798+00:00",
      "tool": "conversation_add_message",
-     "ms": 825,
+     "ms": 507,
      "agent": "nevertwice:triage-chat",
      "actor": "nevertwice:triage-chat",
      "ticket": "T-201",
      "args": {
-      "conversation_id": "351e39947aa647ec8c3e4ec14f2ff2c6",
+      "conversation_id": "4bf6bf3dcd7041cdbdc57d4e4f7378d4",
       "agent_id": "nevertwice:triage-chat",
       "input": "hi, new zebra 300 dpi printer = blank labels?? pdf works but zpl is empty",
       "output": "Hi Quill Paper, we've seen this before. Root cause: our ZPL labels are rendered at 203 dpi. Zebra GK420d/ZD420/ZD620 units set to 300 dpi print a blank or tiny label. Fix: pass label_dpi=300 when crea...",
@@ -702,13 +743,13 @@
      },
      "ids": {
       "message_id": [
-       "ec35f399dcc8f5fd4d5600bccbc3f5a0"
+       "9a2381345761afca3c14013afa4de223"
       ],
       "conversation_id": [
-       "351e39947aa647ec8c3e4ec14f2ff2c6"
+       "4bf6bf3dcd7041cdbdc57d4e4f7378d4"
       ]
      },
-     "result": "{\"status\": \"accepted\", \"message_id\": \"ec35f399dcc8f5fd4d5600bccbc3f5a0\", \"conversation_id\": \"351e39947aa647ec8c3e4ec14f2ff2c6\"}"
+     "result": "{\"status\": \"accepted\", \"message_id\": \"9a2381345761afca3c14013afa4de223\", \"conversation_id\": \"4bf6bf3dcd7041cdbdc57d4e4f7378d4\"}"
     }
    ]
   }

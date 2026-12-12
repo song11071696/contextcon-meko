@@ -11,19 +11,20 @@ SEGMENTS = [
  ("slide-02.png", "Support queues are mostly repeats, yet every bot, channel and engineer re-investigates them from scratch.", 7),
  ("slide-03.png", "Two triage bots, a Tier-2 solver and a curator share ONE Meko datapack: memory, knowledge, conversations, artifacts.", 9),
  ("slide-04.png", "Each Meko surface has a job: context_search, knowledge base, memory, memory_promote, traces, artifacts, self-learning.", 9),
- ("01-overview.png", "Static replay of a REAL recorded run: 32 synthetic tickets, 291 real Meko tool calls, 0 real LLM calls (extraction mode).", 7),
- ("02-first-vs-repeat.png", "Measured, first vs repeat: 12.7 s -> 4.2 s, 13.5 -> 5.4 steps (Meko calls + human hand-offs), Tier-2 13/13 -> 2/19 (17 of 19 repeats without Tier-2).", 10),
- ("03-baselines.png", "Modelled, not executed: estimated prompts 96% smaller than a naive all-docs agent; 9 fewer human hand-offs than modelled stateless RAG.", 9),
- ("04-trace-top.png", "Judge trace: 'blank labels on 300 dpi Zebra printers' is NOT in the docs. Ticket T-102 arrives by email.", 9),
- ("05-trace-solver.png", "The solver reads Tier-1's hand-off, the KB is too weak, a human engineer solves it ONCE. Saved: memory + artifact + decision trace.", 10),
- ("06-trace-curator.png", "End of day 1: the curator promotes verified learnings from agent memory to shared team knowledge (memory_promote).", 10),
- ("07-trace-reuse.png", "Day 2, a DIFFERENT agent (live chat bot) gets T-201. knowledgebase_search returns the promoted fix (rerank 0.997).", 10),
- ("08-replies.png", "It fetches the full write-up as an artifact and replies in 3.8 s and 5 steps (all Meko calls). No Tier-2, no human.", 8),
- ("09-tickets.png", "Every ticket, its route and its cost. Green = reused a learning. Click any ticket to see each Meko call with ids and timestamps.", 9),
- ("10-reopened.png", "One answer from the docs was wrong (EU webhook IPs). The customer re-opened; the learning was corrected in place with memory_update.", 10),
- ("11-curation.png", "Self-learning: selflearning_verify replays weak searches after learning. Tracking-CSV: low 0.33 -> high 0.87.", 9),
- ("12-curation-2.png", "Cross-team: an engineering coding agent reads the 4 human-verified fixes support learned, from the same datapack.", 9),
- ("slide-10.png", "16 unit tests (Meko mocked) + 13 live Meko checks. Key stays server-side; logs are scrubbed. Code: github.com/song11071696/contextcon-meko", 9),
+ ("01-overview.png", "Static replay of a REAL recorded run: 32 synthetic tickets, 309 real Meko calls, 0 real LLM calls (extraction mode). Engineer and customer are simulated oracles.", 9),
+ ("02-first-vs-repeat.png", "Measured, first vs repeat: end-to-end 12.2 s -> 5.1 s incl. hand-off polling; inside Meko calls 9.3 s -> 4.5 s. Steps 13.7 -> 6.3. Reuse hits 15 of 19 repeats.", 11),
+ ("02b-graded-modelled.png", "Graded on reply content by an independent rubric: 30/32 right at first contact, 32/32 after a simulated re-open. Token counts are estimates, not billed.", 10),
+ ("03-baselines.png", "Modelled, not executed: estimated prompts 97% smaller than a naive all-docs agent; 7 fewer human hand-offs than modelled stateless RAG.", 9),
+ ("04-trace-top.png", "Judge trace: 'blank labels on 300 dpi Zebra printers' is NOT in the docs. Ticket T-102 arrives by email.", 8),
+ ("05-trace-solver.png", "The KB is too weak, so the (simulated) engineer solves it ONCE. Saved: memory + artifact + decision trace; then the solver reads Tier-1's hand-off.", 10),
+ ("06-trace-curator.png", "End of day 1: the curator promotes verified learnings from agent memory to shared team knowledge (memory_promote).", 9),
+ ("07-trace-reuse.png", "Day 2, a DIFFERENT agent (live chat bot) gets T-201. knowledgebase_search returns the promoted fix (rerank 0.997).", 9),
+ ("08-replies.png", "It fetches the full write-up as an artifact and replies in 3.7 s and 5 steps (all Meko calls). No Tier-2, no human. The reply passes the rubric.", 9),
+ ("09-tickets.png", "Every ticket, its route, wall and Meko time, and whether the first and final reply pass the rubric. Click any ticket for each Meko call.", 9),
+ ("10-reopened.png", "A docs answer was wrong (EU webhook IPs). The simulated customer re-opened it; the learning was corrected in place with memory_update.", 10),
+ ("11-curation.png", "selflearning_verify is only a single-retrieval replay: its top hit was the ticket's own conversation. Not used as proof of learning.", 9),
+ ("12-curation-2.png", "Independent check: 3 of 6 held-out paraphrases from fresh conversations reused shared learnings. An engineering agent reads the same fixes.", 9),
+ ("slide-10.png", "31 unit tests + 13 live Meko checks + held-out probe. Ground truth isolated; key stays server-side. github.com/song11071696/contextcon-meko", 9),
 ]
 def frame(img, caption, idx):
     base = Image.new("RGB", (W, H), (14, 17, 22))
@@ -50,8 +51,9 @@ subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "
                 "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-shortest", "-vf", "fps=25,format=yuv420p",
                 "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-c:a", "aac", "-b:a", "32k", out], check=True)
 total = sum(s for _, s in lst)
+dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out], capture_output=True, text=True).stdout or 0)
 with open(os.path.join(ROOT, "docs", "DEMO_VIDEO_SCRIPT.md"), "w") as f:
-    f.write(f"# Demo video script (captions only, no voice, no music) - {total} s\n\nRendered by `scripts/render_video.py` from real screenshots of `web/` and the slides.\n\n| # | Visual | Caption | Seconds |\n|---|---|---|---|\n")
+    f.write(f"# Demo video script (captions only, no voice, no music) - {total} s of segments, rendered file {dur:.0f} s (last frame held)\n\nRendered by `scripts/render_video.py` from real screenshots of `web/` and the slides.\n\n| # | Visual | Caption | Seconds |\n|---|---|---|---|\n")
     for i, (img, cap, sec) in enumerate(SEGMENTS):
         f.write(f"| {i+1} | {img} | {cap} | {sec} |\n")
-print(out, total, "s")
+print(out, total, "s segments,", dur, "s file")
