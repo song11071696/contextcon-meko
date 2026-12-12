@@ -245,10 +245,23 @@ class TestRouting(unittest.TestCase):
         rep = d.curate("live")
         self.assertEqual(rep["promoted_detail"], []); self.assertEqual(rep["skipped_unverified"], 1)
         self.assertNotIn("memory_promote", [c[0] for c in d.m.calls])
-        self.assertTrue(d.confirm_learning(mid))       # a person confirms it -> tag removed, now promotable
-        upd = [a for t, a in d.m.calls if t == "memory_update"][-1]
-        self.assertNotIn("[unverified]", upd["text"])
-        self.assertEqual([p["memory_id"] for p in d.curate("live 2")["promoted_detail"]], [mid])
+        self.assertFalse(hasattr(d, "confirm_learning"))   # confirmation is not implemented (no confirm path)
+
+    def test_fresh_desk_still_treats_live_doc_learning_as_unverified_and_unpromotable(self):
+        # live HTTP creates a new Desk per request: a fresh instance must not lose the unverified status
+        a = make_desk(ns="run-x", kb_hits=[{"chunk_text": WEBHOOK_CHUNK, "rerank_score": 0.97}])
+        a.handle(dict(self.T, id="LIVE-3"), "nevertwice:triage-chat")
+        madd = [x for tool, x in a.m.calls if tool == "memory_add"][0]
+        mid = "mem-live"                                    # the id the server would return for that learning
+        mem = [{"id": mid, "memory": madd["text"], "raw_similarity_score": 0.9, "metadata": json.loads(madd["metadata"]), "agent_id": "nevertwice:solver"}]
+        b = make_desk(ns="run-x", memory_hits=mem)          # new instance, empty local state, same server-side learning
+        out = b.handle(dict(self.T, id="LIVE-4"), "nevertwice:triage-chat")
+        self.assertEqual(out["route"], "reuse"); self.assertTrue(out["reused_unverified"])
+        self.assertEqual(b.memories, {})
+        rep = b.curate("live, fresh desk")
+        self.assertEqual(rep["promoted_detail"], [])
+        self.assertNotIn("memory_promote", [c[0] for c in b.m.calls])
+        self.assertNotIn("memory_update", [c[0] for c in b.m.calls])
 
     def test_harness_docs_answer_is_not_tagged_unverified(self):
         d = make_desk(engineer=eng_for("webhook-raw-body"), kb_hits=[{"chunk_text": WEBHOOK_CHUNK, "rerank_score": 0.97}])

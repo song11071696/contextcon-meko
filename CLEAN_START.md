@@ -11,7 +11,7 @@ xdg-open web/index.html   # macOS: open web/index.html ; Windows: start web\inde
 # or serve it
 python3 -m http.server -d web 8000   # http://localhost:8000
 ```
-Or open it hosted, no clone, pinned to a commit (read-only, Live ask off): `https://rawcdn.githack.com/song11071696/contextcon-meko/<full commit SHA>/web/index.html`. For this version: https://rawcdn.githack.com/song11071696/contextcon-meko/fabef5cfb00818c113e7388344e7325d21e067a3/web/index.html (commit `fabef5c`; a file cannot contain its own commit's SHA, see `evidence/EVIDENCE_MAP.md`). On a first visit rawcdn.githack shows a CDN **"External Content Notice"**; click through once and the replay loads. `web/` uses only relative paths and loads its data from `data/run.js` + `data/trace.js`, so no `fetch` and no server are needed.
+Or open it hosted, no clone, pinned to a commit (read-only, Live ask off): `https://rawcdn.githack.com/song11071696/contextcon-meko/<full commit SHA>/web/index.html`. For this version: https://rawcdn.githack.com/song11071696/contextcon-meko/65f686bebd0349184496a436ffe039e7a715e638/web/index.html (commit `65f686b`; a file cannot contain its own commit's SHA, see `evidence/EVIDENCE_MAP.md`). On a first visit rawcdn.githack shows a CDN **"External Content Notice"**; click through once and the replay loads. `web/` uses only relative paths and loads its data from `data/run.js` + `data/trace.js`, so no `fetch` and no server are needed.
 
 Read **Overview → Judge trace → Tickets → Curation**. The recorded run made **0 real LLM calls (extraction mode)**; the Overview marks every number as measured, graded or modelled. Click any ticket (or `#tickets/T-106`) to see every Meko call it made and which rubric facts its reply contains.
 
@@ -51,13 +51,13 @@ The browser only talks to `/api/ask`; the key never leaves the server. `/api/ask
 
 What live mode writes (it has no simulated engineer and no re-opening customer):
 - a matching learning is reused (a reused unverified learning is flagged `reused_unverified`);
-- otherwise, if a doc passage reranks ≥ 0.50, the **doc-extracted answer is sent and saved as a learning**, tagged `[unverified]` (text) and `verified=false` (metadata). The curator never promotes an unverified learning until `Desk.confirm_learning(memory_id)` is called; a later live ask in the same namespace can still reuse it from memory;
+- otherwise, if a doc passage reranks ≥ 0.50, the **doc-extracted answer is sent and saved as a learning**, tagged `[unverified]` (text) and `verified=false` (metadata). Confirmation of live doc-sourced learnings is not implemented; they stay unverified and are never promoted by the curator. A later live ask in the same namespace can still reuse it from memory;
 - only when there is **no trustworthy doc passage** is the ticket queued for a person, and then **nothing is written** to memory.
 
 ## Tests
 
 ```bash
-python -m unittest discover -s tests -v      # 43 unit tests, Meko and LLM provider mocked, no network
+python -m unittest discover -s tests -v      # 44 unit tests, Meko and LLM provider mocked, no network
 python tests/integration_meko.py             # 13 real-Meko checks incl. a live ask through the server; writes evidence/integration-*.jsonl
 python tests/heldout_probe.py                # 6 held-out paraphrases from fresh conversations; writes evidence/heldout-probe-*.json
 ```

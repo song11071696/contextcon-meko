@@ -1,12 +1,20 @@
-commit fabef5cfb00818c113e7388344e7325d21e067a3
-date 2026-12-12T13:46:53Z
+commit 65f686bebd0349184496a436ffe039e7a715e638
+date 2026-12-12T14:19:10Z
+command: python -m unittest discover -s tests -v 2>&1
+
 test_harness_has_until_done_and_portable_lock (test_unit.TestCleanStart.test_harness_has_until_done_and_portable_lock) ... ok
+test_heldout_probe_namespace_count_checks_the_namespace (test_unit.TestCleanStart.test_heldout_probe_namespace_count_checks_the_namespace) ... ok
 test_integration_test_does_not_default_to_keyless (test_unit.TestCleanStart.test_integration_test_does_not_default_to_keyless) ... ok
+test_meko_client_fails_clearly_without_a_key (test_unit.TestCleanStart.test_meko_client_fails_clearly_without_a_key) ... ok
 test_tokenizer_works_offline (test_unit.TestCleanStart.test_tokenizer_works_offline) ... ok
+test_causal_negation_in_a_correct_reply_still_passes (test_unit.TestGrader.test_causal_negation_in_a_correct_reply_still_passes) ... ok
 test_eu_webhook_answer_from_us_docs_fails (test_unit.TestGrader.test_eu_webhook_answer_from_us_docs_fails) ... ok
 test_every_oracle_note_passes_its_own_rubric (test_unit.TestGrader.test_every_oracle_note_passes_its_own_rubric) ... ok
 test_matching_fix_label_but_wrong_reply_body_fails (test_unit.TestGrader.test_matching_fix_label_but_wrong_reply_body_fails) ... ok
+test_negated_ioss_reply_fails (test_unit.TestGrader.test_negated_ioss_reply_fails) ... ok
+test_negated_zebra_reply_fails (test_unit.TestGrader.test_negated_zebra_reply_fails) ... ok
 test_partial_answer_missing_root_cause_fails (test_unit.TestGrader.test_partial_answer_missing_root_cause_fails) ... ok
+test_self_contradicting_reply_fails (test_unit.TestGrader.test_self_contradicting_reply_fails) ... ok
 test_extractive_answer_picks_fix_sentence (test_unit.TestHelpers.test_extractive_answer_picks_fix_sentence) ... ok
 test_first_vs_repeat_splits_wall_meko_sleep_and_polls (test_unit.TestHelpers.test_first_vs_repeat_splits_wall_meko_sleep_and_polls) ... ok
 test_kb_learning_label_comes_from_doc_section_not_ground_truth (test_unit.TestHelpers.test_kb_learning_label_comes_from_doc_section_not_ground_truth) ... ok
@@ -14,25 +22,31 @@ test_relabel_old_run_reconstructs_polling_and_regrades_with_rubric (test_unit.Te
 test_scrub_removes_ids_emails_tokens (test_unit.TestHelpers.test_scrub_removes_ids_emails_tokens) ... ok
 test_scrub_replaces_known_account_uuid_with_or_without_dashes (test_unit.TestHelpers.test_scrub_replaces_known_account_uuid_with_or_without_dashes) ... ok
 test_label_on_ticket_cannot_change_the_pipeline (test_unit.TestIsolation.test_label_on_ticket_cannot_change_the_pipeline) ... ok
-ok
+test_pipeline_source_never_reads_ground_truth (test_unit.TestIsolation.test_pipeline_source_never_reads_ground_truth) ... ok
 test_extraction_mode_logs_an_estimate_and_zero_real_calls (test_unit.TestLLMUsage.test_extraction_mode_logs_an_estimate_and_zero_real_calls) ... ok
 test_kb_answer_passes_provider_usage_to_track_token_usage (test_unit.TestLLMUsage.test_kb_answer_passes_provider_usage_to_track_token_usage) ... ok
+test_llm_call_without_provider_usage_is_not_labelled_no_model_called (test_unit.TestLLMUsage.test_llm_call_without_provider_usage_is_not_labelled_no_model_called) ... ok
 test_reuse_reply_logs_provider_usage (test_unit.TestLLMUsage.test_reuse_reply_logs_provider_usage) ... ok
+test_provenance_splits_oracle_text_from_automated_replies (test_unit.TestProvenance.test_provenance_splits_oracle_text_from_automated_replies) ... ok
+test_curator_date_filter_is_fail_closed (test_unit.TestRouting.test_curator_date_filter_is_fail_closed) ... ok
 test_curator_promotes_verified_and_replays (test_unit.TestRouting.test_curator_promotes_verified_and_replays) ... ok
 test_curator_skips_log_rows_from_before_this_run (test_unit.TestRouting.test_curator_skips_log_rows_from_before_this_run) ... ok
 test_documented_issue_is_answered_from_kb_and_saved (test_unit.TestRouting.test_documented_issue_is_answered_from_kb_and_saved) ... ok
 test_foreign_namespace_learning_is_not_reused (test_unit.TestRouting.test_foreign_namespace_learning_is_not_reused) ... ok
 test_handoff_polling_is_counted_and_attributed (test_unit.TestRouting.test_handoff_polling_is_counted_and_attributed) ... ok
-test_live_unknown_issue_saves_nothing_unverified (test_unit.TestRouting.test_live_unknown_issue_saves_nothing_unverified) ... ok
+test_harness_docs_answer_is_not_tagged_unverified (test_unit.TestRouting.test_harness_docs_answer_is_not_tagged_unverified) ... ok
+test_live_docs_answer_is_saved_unverified_and_not_promoted (test_unit.TestRouting.test_live_docs_answer_is_saved_unverified_and_not_promoted) ... ok
+test_live_no_trustworthy_doc_passage_writes_nothing (test_unit.TestRouting.test_live_no_trustworthy_doc_passage_writes_nothing) ... ok
 test_memory_hit_is_reused_without_tier2 (test_unit.TestRouting.test_memory_hit_is_reused_without_tier2) ... ok
 test_recorded_events_are_scrubbed (test_unit.TestRouting.test_recorded_events_are_scrubbed) ... ok
+test_reuse_of_unverified_learning_is_flagged_and_reports_its_namespace (test_unit.TestRouting.test_reuse_of_unverified_learning_is_flagged_and_reports_its_namespace) ... ok
 test_shared_knowledge_hit_is_reused (test_unit.TestRouting.test_shared_knowledge_hit_is_reused) ... ok
 test_undocumented_issue_goes_to_human_once_and_is_saved (test_unit.TestRouting.test_undocumented_issue_goes_to_human_once_and_is_saved) ... ok
 test_weak_memory_is_not_reused (test_unit.TestRouting.test_weak_memory_is_not_reused) ... ok
 test_wrong_answer_is_reopened_and_corrected (test_unit.TestRouting.test_wrong_answer_is_reopened_and_corrected) ... ok
-ok
+test_health_never_exposes_key (test_unit.TestServer.test_health_never_exposes_key) ... ok
 
 ----------------------------------------------------------------------
-Ran 31 tests in 0.056s
+Ran 43 tests in 0.051s
 
 OK

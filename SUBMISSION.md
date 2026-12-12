@@ -19,6 +19,6 @@ On 32 synthetic tickets (13 first occurrences, 19 repeats), recorded with 309 re
 **Links:**
 - Video (≤5 min, captions only, no voice): not uploaded yet — local file `dist/NeverTwice-demo.mp4` (hash in `dist/SHA256SUMS.txt`); uploading needs the owner's OK.
 - Presentation: `docs/NeverTwice-slides.pdf` (full pinned URL is added in the following commit)
-- Demo link (read-only static replay pinned to commit fabef5c; the first visit shows a one-click CDN "External Content Notice"): https://rawcdn.githack.com/song11071696/contextcon-meko/fabef5cfb00818c113e7388344e7325d21e067a3/web/index.html — Live ask requires running `app/server.py` with a server-side key.
+- Demo link (read-only static replay pinned to commit 65f686b; the first visit shows a one-click CDN "External Content Notice"): https://rawcdn.githack.com/song11071696/contextcon-meko/65f686bebd0349184496a436ffe039e7a715e638/web/index.html — Live ask requires running `app/server.py` with a server-side key.
 - Repository: https://github.com/song11071696/contextcon-meko
 - Documentation: README.md, CLEAN_START.md, evidence/METRICS.md, evidence/JUDGE_TRACE.md

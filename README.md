@@ -108,7 +108,7 @@ pip install -r requirements.txt
 # 1) static replay of the recorded run - no key, no server
 open web/index.html                 # or: python -m http.server -d web 8000
 # hosted, pinned to a commit (read-only, live ask off; first visit: one-click CDN notice):
-#   https://rawcdn.githack.com/song11071696/contextcon-meko/fabef5cfb00818c113e7388344e7325d21e067a3/web/index.html
+#   https://rawcdn.githack.com/song11071696/contextcon-meko/65f686bebd0349184496a436ffe039e7a715e638/web/index.html
 # 2) real pipeline (server side only)
 export MEKO_API_KEY=...             # Meko Cloud > Settings > API Keys
 python app/nevertwice.py setup my-nevertwice-datapack
@@ -118,7 +118,7 @@ python scripts/write_evidence.py    # evidence/METRICS.md + JUDGE_TRACE.md
 # 3) live ask: static UI + POST /api/ask, key stays on the server
 python app/server.py --port 8080
 # tests
-python -m unittest discover -s tests -v       # 43 unit tests; Meko mocked, no network (tokenizer falls back offline)
+python -m unittest discover -s tests -v       # 44 unit tests; Meko mocked, no network (tokenizer falls back offline)
 python tests/integration_meko.py              # real Meko; run AFTER a harness run on the same datapack
 python tests/heldout_probe.py                 # real Meko; held-out paraphrases from fresh conversations
 ```
@@ -153,7 +153,7 @@ Code: `app/meko.py` (MCP JSON-RPC client), `app/nevertwice.py` (the pipeline: ag
 
 ## Hosting
 
-- **Replay UI**: any static host (the `web/` folder; works from `file://` too). Only relative paths; data loads from `data/run.js` + `data/trace.js` script tags (no `fetch`). Hosted from the repo via a commit-pinned CDN: `https://rawcdn.githack.com/song11071696/contextcon-meko/<full commit SHA>/web/index.html`. Pinned link for this version: **https://rawcdn.githack.com/song11071696/contextcon-meko/fabef5cfb00818c113e7388344e7325d21e067a3/web/index.html** — commit `fabef5c` holds the replay data; this README is in the following commit, whose `web/` is byte-identical (a file cannot contain its own commit's SHA; see `evidence/EVIDENCE_MAP.md`). On a first visit rawcdn.githack shows a CDN "External Content Notice" page that needs one click before the replay loads. The public replay is read-only: Live ask is only probed on `localhost`/`127.0.0.1` or with `?live=1`.
+- **Replay UI**: any static host (the `web/` folder; works from `file://` too). Only relative paths; data loads from `data/run.js` + `data/trace.js` script tags (no `fetch`). Hosted from the repo via a commit-pinned CDN: `https://rawcdn.githack.com/song11071696/contextcon-meko/<full commit SHA>/web/index.html`. Pinned link for this version: **https://rawcdn.githack.com/song11071696/contextcon-meko/65f686bebd0349184496a436ffe039e7a715e638/web/index.html** — commit `65f686b` holds the replay data; this README is in the following commit, whose `web/` is byte-identical (a file cannot contain its own commit's SHA; see `evidence/EVIDENCE_MAP.md`). On a first visit rawcdn.githack shows a CDN "External Content Notice" page that needs one click before the replay loads. The public replay is read-only: Live ask is only probed on `localhost`/`127.0.0.1` or with `?live=1`.
 - **Live ask**: needs a small always-on Python process with an environment secret (e.g. a free-tier container/PaaS or a VM). Not deployed: each needs an account.
 
 ## Limitations (honest)
@@ -162,7 +162,7 @@ Code: `app/meko.py` (MCP JSON-RPC client), `app/nevertwice.py` (the pipeline: ag
 - The human engineer and the re-opening customer are **simulated oracles** that know the synthetic ground truth; human time is not in the wall-time numbers.
 - The grading rubric is a **keyword rubric** (regex alternatives per required fact, plus a negation guard for simple forms such as "not a 203 dpi problem" or "label_dpi has no effect"). It is a fair check in extraction mode, where text is copied verbatim; it is not a semantic grader and is not a measure of model-written replies. It was written by the same author after the original run (from the product facts, before this run); it is independent of the pipeline code, not of the author.
 - 17 of 32 first replies are the simulated engineer's note (directly or via a reused learning) and pass by construction; the pipeline-only figure is 13/15.
-- **Live mode** (`app/server.py`, `nevertwice.py ask`; needs the local server and a Meko key) has no engineer and no re-opening customer. It **saves doc-extracted answers as learnings**, tagged `[unverified]` / `verified=false`; the curator does not promote them until `Desk.confirm_learning()` is called, but a later live ask in the same namespace can still reuse one from memory (the reply is flagged `reused_unverified`). Only when no trustworthy doc passage exists (best rerank < 0.50) is the ticket queued for a person, and then nothing is written. The recorded harness run is unaffected (it always had a simulated engineer).
+- **Live mode** (`app/server.py`, `nevertwice.py ask`; needs the local server and a Meko key) has no engineer and no re-opening customer. It **saves doc-extracted answers as learnings**, tagged `[unverified]` / `verified=false`; confirmation of live doc-sourced learnings is not implemented; they stay unverified and are never promoted by the curator; a later live ask in the same namespace can still reuse one from memory (the reply is flagged `reused_unverified`). Only when no trustworthy doc passage exists (best rerank < 0.50) is the ticket queued for a person, and then nothing is written. The recorded harness run is unaffected (it always had a simulated engineer).
 - Shared datapack: this run sits next to the original run's learnings (namespace-filtered, see above); a fresh datapack was not available on the free tier.
 - Thresholds (`REUSE_MEMORY_MIN=0.60`, `REUSE_SHARED_MIN=0.80`, `KB_ANSWER_MIN=0.50`) were tuned on development runs of the same tickets; no held-out ticket set beyond the 6 probes.
 - Promoted learnings are found by `knowledgebase_search` keyword+rerank, not by `context_search`'s KB bucket, so triage does a second search when memory misses.

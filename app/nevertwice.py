@@ -220,7 +220,7 @@ class Desk:
               SIMULATED ORACLE backed by the grading rubric; live, None (no re-open simulation).
 
     Live mode (engineer=None): a docs-extracted answer IS saved as a learning, tagged [unverified] (text) and
-    verified=false (metadata); the curator never promotes it until confirm_learning() is called. Only when no trustworthy
+    verified=false (metadata) and the curator never promotes it (confirmation of live doc-sourced learnings is not implemented; they stay unverified and are never promoted). Only when no trustworthy
     doc passage exists (best rerank < KB_ANSWER_MIN) is the ticket queued for a person with nothing written to memory.
     """
     TICKET_FIELDS = ("id", "day", "channel", "customer", "text")
@@ -448,7 +448,7 @@ class Desk:
                                               **({"verified": False} if unverified else {})}))
         mids = [r["id"] for r in (madd.get("results") or []) if r.get("id")]
         for mid in mids:
-            self.memories[mid] = {"fix": fix, "source": source, "ticket": t["id"], "artifact": ahash, **({"unverified": True, "text": mtext} if unverified else {})}
+            self.memories[mid] = {"fix": fix, "source": source, "ticket": t["id"], "artifact": ahash, **({"unverified": True} if unverified else {})}
         if ho is None:   # extraction mode: hand-off read after the solver's own work, so the write-back wait overlaps it
             ho = self.read_handoff(cid, triage_agent)
             ho["handoff_read"] = "deferred"
@@ -519,17 +519,6 @@ class Desk:
                   plan=["Search shared context", "List human-verified fixes", "File doc/bug follow-ups"])
         return {"agent": agent, "query": q, "conversation_id": cid, "fixes_found": fixes, "hits": len(hits)}
 
-    def confirm_learning(self, memory_id, agent="nevertwice:solver"):
-        """A person confirmed a live docs-sourced learning: drop the [unverified] tag so the curator may promote it."""
-        info = self.memories.get(memory_id)
-        if not info or not info.get("unverified"):
-            return False
-        text = info.get("text", "").replace("[unverified] ", "")
-        if text:
-            self.call(agent, "memory_update", memory_id=memory_id, text=text, agent_id=agent)
-        info.pop("unverified", None); info["confirmed"] = True
-        return True
-
     # ------------------------------------------------------------ curator
     def curate(self, label, since=None):
         agent = "nevertwice:curator"
@@ -593,7 +582,7 @@ class Desk:
                   plan=["List learnings with authors", "Read self-learning quality", "Promote verified learnings", "Replay weak searches"])
         status2 = self.call(agent, "selflearning_status", conversation_id=cid, last="7d")
         report["quality_after"] = status2.get("quality")
-        report["promoted_detail"] = [{"memory_id": mid, **{k: v for k, v in self.memories[mid].items() if k not in ("artifact", "text")}} for mid in promote]
+        report["promoted_detail"] = [{"memory_id": mid, **{k: v for k, v in self.memories[mid].items() if k != "artifact"}} for mid in promote]
         return scrub(report, self.rec.secrets)
 
 
@@ -620,7 +609,7 @@ def cmd_ask(text, channel="chat"):
     """One live ticket (needs MEKO_API_KEY and a datapack from setup). No oracle and no re-opening customer:
     - a learning that matches is reused;
     - otherwise, if a doc passage reranks >= KB_ANSWER_MIN, the docs-extracted answer is sent AND saved as a learning
-      tagged [unverified] / verified=false (not promoted by the curator until confirmed);
+      tagged [unverified] / verified=false (confirmation of live doc-sourced learnings is not implemented; they stay unverified and are never promoted);
     - only when no trustworthy doc passage exists is the ticket queued for a person, and then nothing is written to memory.
     Reuses learnings of the namespace in app/state.json (the latest harness run), or any namespace if none is set."""
     s = require_state("datapack_id"); desk = Desk(s["datapack_id"], ns=os.environ.get("NEVERTWICE_NS", s.get("namespace")))
