@@ -1,0 +1,33 @@
+commit 6156d879c4c9a7d6b9843f33b693a052a29dc382
+write_evidence.py run under three interpreters (no Meko or LLM calls; reads frozen app/runs/*.json and evidence/heldout-probe-20261212T134739Z.json)
+committed (frozen) outputs before the runs:
+97ea0e2733c5bf8d801d37516fc92b787a99f71cd4a273a97e2ec8cee3a936a0  evidence/METRICS.md
+c7e45752541f604bb92d12d51545f172ab86f41f58280438b712ef880889ee78  evidence/JUDGE_TRACE.md
+
+$ Python 3.10.22 scripts/write_evidence.py
+wrote evidence/METRICS.md, evidence/JUDGE_TRACE.md from app/runs/run-20261212-133235.json app/runs/run-20261212-075246.json evidence/heldout-probe-20261212T134739Z.json
+97ea0e2733c5bf8d801d37516fc92b787a99f71cd4a273a97e2ec8cee3a936a0  evidence/METRICS.md
+c7e45752541f604bb92d12d51545f172ab86f41f58280438b712ef880889ee78  evidence/JUDGE_TRACE.md
+git diff --stat vs committed: []  (empty = byte-identical)
+
+$ Python 3.11.18 scripts/write_evidence.py
+wrote evidence/METRICS.md, evidence/JUDGE_TRACE.md from app/runs/run-20261212-133235.json app/runs/run-20261212-075246.json evidence/heldout-probe-20261212T134739Z.json
+97ea0e2733c5bf8d801d37516fc92b787a99f71cd4a273a97e2ec8cee3a936a0  evidence/METRICS.md
+c7e45752541f604bb92d12d51545f172ab86f41f58280438b712ef880889ee78  evidence/JUDGE_TRACE.md
+git diff --stat vs committed: []  (empty = byte-identical)
+
+$ Python 3.12.16 scripts/write_evidence.py
+wrote evidence/METRICS.md, evidence/JUDGE_TRACE.md from app/runs/run-20261212-133235.json app/runs/run-20261212-075246.json evidence/heldout-probe-20261212T134739Z.json
+97ea0e2733c5bf8d801d37516fc92b787a99f71cd4a273a97e2ec8cee3a936a0  evidence/METRICS.md
+c7e45752541f604bb92d12d51545f172ab86f41f58280438b712ef880889ee78  evidence/JUDGE_TRACE.md
+git diff --stat vs committed: []  (empty = byte-identical)
+
+python3.10 / 3.11: uv-managed CPython 3.10.22 / 3.11.18 (uv python install, free python-build-standalone download); unit tests also run on both in venvs with requests only (tiktoken absent, approx tokenizer):
+$ python3.10 -m unittest discover -s tests
+Ran 56 tests in 1.314s
+
+OK
+$ python3.11 -m unittest discover -s tests
+Ran 56 tests in 1.243s
+
+OK

@@ -1,5 +1,5 @@
-commit 5e12a2b28223310470153dcdcdc3355e16eecedb
-command: python -m unittest discover -s tests -v 2>&1
+commit 6156d879c4c9a7d6b9843f33b693a052a29dc382
+command: python -m unittest discover -s tests -v 2>&1   (Python 3.12.16, node v22.23.5)
 
 test_harness_has_until_done_and_portable_lock (test_unit.TestCleanStart.test_harness_has_until_done_and_portable_lock) ... ok
 test_heldout_probe_namespace_count_checks_the_namespace (test_unit.TestCleanStart.test_heldout_probe_namespace_count_checks_the_namespace) ... ok
@@ -26,7 +26,12 @@ test_extraction_mode_logs_an_estimate_and_zero_real_calls (test_unit.TestLLMUsag
 test_kb_answer_passes_provider_usage_to_track_token_usage (test_unit.TestLLMUsage.test_kb_answer_passes_provider_usage_to_track_token_usage) ... ok
 test_llm_call_without_provider_usage_is_not_labelled_no_model_called (test_unit.TestLLMUsage.test_llm_call_without_provider_usage_is_not_labelled_no_model_called) ... ok
 test_reuse_reply_logs_provider_usage (test_unit.TestLLMUsage.test_reuse_reply_logs_provider_usage) ... ok
+test_app_js_wires_badge_into_live_panel_only (test_unit.TestLiveBadgeJS.test_app_js_wires_badge_into_live_panel_only) ... ok
+test_node_live_badge_function (test_unit.TestLiveBadgeJS.test_node_live_badge_function) ... ok
 test_provenance_splits_oracle_text_from_automated_replies (test_unit.TestProvenance.test_provenance_splits_oracle_text_from_automated_replies) ... ok
+test_all_py_files_py_compile (test_unit.TestPythonCompat.test_all_py_files_py_compile) ... ok
+test_compiles_under_python_3_10_and_3_11_when_installed (test_unit.TestPythonCompat.test_compiles_under_python_3_10_and_3_11_when_installed) ... ok
+test_no_nested_same_quote_fstrings (test_unit.TestPythonCompat.test_no_nested_same_quote_fstrings) ... ok
 test_curator_date_filter_is_fail_closed (test_unit.TestRouting.test_curator_date_filter_is_fail_closed) ... ok
 test_curator_promotes_verified_and_replays (test_unit.TestRouting.test_curator_promotes_verified_and_replays) ... ok
 test_curator_skips_log_rows_from_before_this_run (test_unit.TestRouting.test_curator_skips_log_rows_from_before_this_run) ... ok
@@ -45,8 +50,20 @@ test_undocumented_issue_goes_to_human_once_and_is_saved (test_unit.TestRouting.t
 test_weak_memory_is_not_reused (test_unit.TestRouting.test_weak_memory_is_not_reused) ... ok
 test_wrong_answer_is_reopened_and_corrected (test_unit.TestRouting.test_wrong_answer_is_reopened_and_corrected) ... ok
 test_health_never_exposes_key (test_unit.TestServer.test_health_never_exposes_key) ... ok
+test_ask_response_carries_extraction_flag (test_unit.TestServerUnverifiedFlags.test_ask_response_carries_extraction_flag) ... POST /api/ask
+ok
+test_ask_response_carries_reuse_flag (test_unit.TestServerUnverifiedFlags.test_ask_response_carries_reuse_flag) ... POST /api/ask
+ok
+test_handoff_plan_step_is_labelled_deferred_in_extraction_mode (test_unit.TestUnverifiedReuse.test_handoff_plan_step_is_labelled_deferred_in_extraction_mode) ... ok
+test_untagged_learning_from_a_non_harness_ticket_is_treated_as_unverified (test_unit.TestUnverifiedReuse.test_untagged_learning_from_a_non_harness_ticket_is_treated_as_unverified) ... ok
+test_unverified_reuse_prompt_plan_trace_and_metadata_say_unverified (test_unit.TestUnverifiedReuse.test_unverified_reuse_prompt_plan_trace_and_metadata_say_unverified) ... ok
+test_unverified_shared_chunk_reuse_is_flagged (test_unit.TestUnverifiedReuse.test_unverified_shared_chunk_reuse_is_flagged) ... ok
+test_verified_reuse_keeps_verified_wording (test_unit.TestUnverifiedReuse.test_verified_reuse_keeps_verified_wording) ... ok
 
 ----------------------------------------------------------------------
-Ran 44 tests in 0.050s
+Ran 56 tests in 1.313s
 
 OK
+
+$ node tests/live_badge_test.js   (also run by TestLiveBadgeJS above)
+live_badge_test.js: 6 checks ok
