@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NeverTwice - support agents that never solve the same problem twice (Meko)</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header>
+  <div class="brand">Never<span>Twice</span></div>
+  <nav><a href="#overview">Overview</a><a href="#trace">Judge trace</a><a href="#tickets">Tickets</a><a href="#curation">Curation</a><a href="#ask" id="nav-ask" hidden>Live ask</a></nav>
+</header>
+<main>
+<section id="overview">
+  <h1>No support agent solves the same problem twice.</h1>
+  <p class="lead">Three agents (an email bot, a chat bot and a Tier-2 solver) plus a curator share <b>one Meko datapack</b>.
+  The first time an issue arrives it is investigated once (from the docs or by a human engineer); the fix is saved as memory with its full write-up as an artifact,
+  the curator promotes verified fixes to shared team knowledge, and later agents answer repeats in seconds (17 of 19 repeats in the recorded run; 2 still went to Tier-2, explained below).</p>
+  <p class="note" id="runmeta"></p>
+  <h2>First occurrence vs repeat (recorded run, 32 synthetic tickets)</h2>
+  <table id="fvr" class="grid"></table>
+  <h2>Modelled comparison with two baselines on the same 32 tickets</h2>
+  <table id="base" class="grid"></table>
+  <p class="note"><b>Measured vs modelled.</b> Real LLM calls in this run: 0 (extraction mode: answers were extracted from Meko results, no model was called). Measured: wall time, Meko calls, steps (= Meko calls + human hand-offs), Tier-2 escalations, human hand-offs (the engineer is simulated from fixture notes), reuse and accuracy against synthetic ground truth. Modelled/estimated: "LLM calls" (calls the pipeline would make in LLM mode) and prompt tokens (cl100k count of the prompt each approach would send; nothing was sent); both baselines were not executed. Human time is not inside wall time. See README &rarr; Results for method and caveats.</p>
+  <h2>Meko surfaces used in this run</h2>
+  <div id="calls" class="chips"></div>
+</section>
+
+<section id="trace">
+  <h1>Judge trace: learn once, reuse everywhere</h1>
+  <p class="lead" id="trace-lead"></p>
+  <div id="stages"></div>
+</section>
+
+<section id="tickets">
+  <h1>Ticket stream</h1>
+  <p class="note">Day 1: email queue (nevertwice:triage-email). End of day 1: curator. Day 2: live chat (nevertwice:triage-chat), a different agent with no local state. Click a ticket.</p>
+  <table id="tix" class="grid clickable"></table>
+  <div id="ticket-detail"></div>
+</section>
+
+<section id="curation">
+  <h1>Curator and self-learning loop</h1>
+  <div id="cur"></div>
+</section>
+
+<section id="ask" hidden>
+  <h1>Live ask (server mode)</h1>
+  <p class="note">Runs one ticket through the real pipeline on Meko via the preview server. The Meko key stays on the server.</p>
+  <textarea id="ask-text" rows="3" placeholder="e.g. our new 300 dpi Zebra printer prints blank labels"></textarea>
+  <button id="ask-btn">Send to triage</button>
+  <div id="ask-out"></div>
+</section>
+</main>
+<footer>NeverTwice &middot; ContextCon (Meko by YugabyteDB) &middot; Parcelly, its customers and tickets are synthetic. Read-only static replay of a recorded run.</footer>
+<script src="data/run.js"></script><script src="data/trace.js"></script><script src="app.js"></script>
+</body></html>
